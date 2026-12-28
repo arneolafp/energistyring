@@ -42,18 +42,38 @@ class AutoCalcConfig:
     """Hvordan timebehovet regnes ut av seg selv.
 
     Alternativet er at noen stiller et tall for hånd og glemmer å flytte det.
-    Her leses mål og nåverdi av to entiteter, og behovet følger avstanden.
+
+    Behovet har to ledd, og begge er valgfrie:
+
+    **Etterslepet** er energien som mangler for å nå målet — hvor kaldt det er
+    blitt siden sist. Det krever en måling.
+
+    **Reserven** er energien som vil bli brukt før neste oppvarming, og den
+    følger antall personer. En tom hytte tapper ikke varmtvann.
+
+    Er bare reserven satt opp, virker modellen uten noen sensor montert. Det
+    er den vanlige veien inn: belegget vet man, temperaturen i tanken må
+    måles.
+
+    Tallfeltene tar enten et tall eller entiteten som holder tallet.
+    Kalibrering — kWh per grad, kWh per person — hører hjemme i en hjelper, så
+    den kan justeres mot virkeligheten uten å gå veien om konfigurasjonen.
     """
 
-    target_entity: str
-    current_entity: str
-    power_kw: float
-    # For temperaturbaserte laster: kWh per grad.
-    kwh_per_unit: float = 0.0
-    # For ladenivå: hele kapasiteten i kWh.
-    capacity: float = 0.0
+    # Etterslepet
+    target_entity: str = ""
+    current_entity: str = ""
+    kwh_per_unit: float | str = 0.0
+    # Hele kapasiteten, for ladenivå i prosent.
+    capacity: float | str = 0.0
     # "absolute" (grader) eller "percent" (ladenivå).
     unit_type: str = "absolute"
+
+    # Reserven
+    persons_entity: str = ""
+    kwh_per_person: float | str = 0.0
+
+    power_kw: float | str = 0.0
 
 
 class ScheduledLoad:
@@ -78,12 +98,14 @@ class ScheduledLoad:
         if "auto_calc" in config:
             ac = config["auto_calc"]
             self._auto_calc = AutoCalcConfig(
-                target_entity=ac["target_entity"],
-                current_entity=ac["current_entity"],
-                power_kw=ac["power_kw"],
+                target_entity=ac.get("target_entity", ""),
+                current_entity=ac.get("current_entity", ""),
+                power_kw=ac.get("power_kw", 0.0),
                 kwh_per_unit=ac.get("kwh_per_unit", 0.0),
                 capacity=ac.get("capacity", 0.0),
                 unit_type=ac.get("unit_type", "absolute"),
+                persons_entity=ac.get("persons_entity", ""),
+                kwh_per_person=ac.get("kwh_per_person", 0.0),
             )
 
         self.schedule: list[PriceSlot] = []
@@ -118,24 +140,79 @@ class ScheduledLoad:
             return 0.0
         return self._get_float(self._max_price_entity, 0.0)
 
+    def _read(self, entity: str) -> float | None:
+        """Verdien, eller None når entiteten ikke svarer med et tall."""
+        try:
+            return float(self._app.get_state(entity))
+        except (ValueError, TypeError):
+            return None
+
+    def _resolve(self, value: float | str, default: float = 0.0) -> float:
+        """Et tall, eller entiteten som holder tallet."""
+        try:
+            return float(value)
+        except (TypeError, ValueError):
+            pass
+        if isinstance(value, str) and value:
+            return self._get_float(value, default)
+        return default
+
+    def _deficit_kwh(self, ac: AutoCalcConfig) -> float:
+        """Energien som mangler for å nå målet.
+
+        Null uten en måling. Uten sensor er etterslepet *ukjent*, og å gjette
+        på det ville vært verre enn å la reserven svare alene.
+        """
+        if not (ac.target_entity and ac.current_entity):
+            return 0.0
+
+        # En sensor som ikke svarer er *ukjent*, ikke null. `_get_float` ville
+        # gitt 0, og en tank på «0 grader» ber om sju timers oppvarming den
+        # ikke trenger. Samme lærdom som de frosne effektmålerne: en verdi
+        # uten gyldighet kan ikke brukes til å regne på.
+        target = self._read(ac.target_entity)
+        current = self._read(ac.current_entity)
+        if target is None or current is None:
+            return 0.0
+
+        delta = target - current
+        if delta <= 0:
+            return 0.0
+        if ac.unit_type == "percent":
+            return (delta / 100.0) * self._resolve(ac.capacity)
+        return delta * self._resolve(ac.kwh_per_unit)
+
+    def _reserve_kwh(self, ac: AutoCalcConfig) -> float:
+        """Energien som vil bli brukt før neste oppvarming.
+
+        Null når ingen er der. Tanken skal ikke varmes for en tom hytte — og
+        det er dette leddet som gjør at modellen virker før en temperatursensor
+        er montert.
+        """
+        if not ac.persons_entity:
+            return 0.0
+        persons = self._get_float(ac.persons_entity)
+        if persons <= 0:
+            return 0.0
+        return persons * self._resolve(ac.kwh_per_person)
+
     def _calculate_hours(self) -> float:
-        """Regn timebehovet ut fra avstanden mellom mål og nåverdi."""
+        """Timebehovet: etterslepet pluss reserven, delt på effekten."""
         ac = self._auto_calc
         if not ac:
             return 0.0
 
-        delta = self._get_float(ac.target_entity) - self._get_float(ac.current_entity)
-        if delta <= 0 or ac.power_kw <= 0:
+        power = self._resolve(ac.power_kw)
+        if power <= 0:
             return 0.0
 
-        if ac.unit_type == "percent":
-            kwh_needed = (delta / 100.0) * ac.capacity
-        else:
-            kwh_needed = delta * ac.kwh_per_unit
+        kwh_needed = self._deficit_kwh(ac) + self._reserve_kwh(ac)
+        if kwh_needed <= 0:
+            return 0.0
 
         # Rundes opp til nærmeste kvarter. Å runde ned ville systematisk
         # levere litt for lite, hver eneste gang.
-        return ceil((kwh_needed / ac.power_kw) * 4) / 4
+        return ceil((kwh_needed / power) * 4) / 4
 
     def get_deadline(self, now: datetime) -> datetime:
         """Neste gang klokka slår fristtimen."""

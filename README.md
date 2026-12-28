@@ -205,7 +205,35 @@ endrer den.
 | Pristak | `input_number`. Lasten står over dyrere intervaller, selv om den da ikke rekker fristen. 0 betyr intet tak. |
 | Av/på | `input_boolean`. Av betyr at planleggeren slipper lasten helt, og du styrer bryteren fritt. |
 
-Timebehovet er et tall du stiller, eller en hjelper noe annet skriver til.
+#### Behov i stedet for et tall
+
+Timebehovet kan stilles for hånd, men det blir fort stående igjen fra forrige
+gang. Settes feltene under **Behovsberegning**, regnes det ut i stedet, av to
+ledd som svarer på hver sin ting:
+
+**Reserven** er energien som vil bli brukt før neste oppvarming, og følger
+antall personer. Den trenger ingen sensor, bare et tall for belegget — og det
+er den vanlige veien inn.
+
+**Etterslepet** er energien som mangler for å nå målet. Det krever en måling,
+og legges til reserven når både mål og målt verdi finnes.
+
+```
+timer = (etterslep_kWh + reserve_kWh) / lastens effekt      rundet opp til kvarter
+```
+
+For en 200-liters bereder på 1,95 kW med 0,23 kWh per grad og 2 kWh per
+person: fire personer gir 8 kWh, altså 4,25 timer — omtrent én time per person
+og døgn. Står tanken i tillegg 15 grader for kaldt, legges 3,45 kWh til.
+
+Effekten hentes fra lastens eget anslag; den står der allerede.
+
+**En sensor som ikke svarer teller ikke som null.** Da utelates etterslepet, og
+reserven svarer alene. Uten det ville en død måling sett ut som en iskald tank
+og bedt om sju timers oppvarming.
+
+Et rent etterslepsregnestykke ville svart null så snart måltemperaturen er
+nådd — også med fire personer som skal dusje. Det er derfor reserven finnes.
 
 **Morgendagens priser kommer først ved 13-tiden.** Fram til da bruker
 planleggeren dagens kurve forskjøvet et døgn som stedfortreder. Døgnrytmen er

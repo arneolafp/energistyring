@@ -32,6 +32,16 @@ CONF_MAX_PRICE_ENTITY = "max_price_entity"
 # å ville planlegge den.
 CONF_SCHEDULE_ENABLED_ENTITY = "schedule_enabled_entity"
 
+# Behovsberegning. Timebehovet regnes ut i stedet for å stilles for hånd, av
+# to ledd: etterslepet (hva som mangler for å nå målet) og reserven (hva som
+# vil bli brukt før neste oppvarming). Begge valgfrie; effekten hentes fra
+# lastens eget `power_kw`.
+CONF_DEMAND_TARGET = "demand_target_entity"
+CONF_DEMAND_CURRENT = "demand_current_entity"
+CONF_DEMAND_KWH_PER_UNIT = "demand_kwh_per_unit_entity"
+CONF_DEMAND_PERSONS = "demand_persons_entity"
+CONF_DEMAND_KWH_PER_PERSON = "demand_kwh_per_person_entity"
+
 DEFAULT_PRIORITY = 50
 DEFAULT_POWER_KW = 1.5
 DEFAULT_REDUCE_DEGREES = 3.0

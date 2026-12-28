@@ -24,6 +24,11 @@ from homeassistant.helpers import selector
 
 from .const import (
     CONF_DEADLINE_ENTITY,
+    CONF_DEMAND_CURRENT,
+    CONF_DEMAND_KWH_PER_PERSON,
+    CONF_DEMAND_KWH_PER_UNIT,
+    CONF_DEMAND_PERSONS,
+    CONF_DEMAND_TARGET,
     CONF_HOURS_ENTITY,
     CONF_MAX_PRICE_ENTITY,
     CONF_PRICE_ENTITY,
@@ -191,6 +196,33 @@ def _switch_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
                 description=_prefill(CONF_SCHEDULE_ENABLED_ENTITY, d),
             ): selector.EntitySelector(
                 selector.EntitySelectorConfig(domain="input_boolean")
+            ),
+            vol.Optional(
+                CONF_DEMAND_PERSONS, description=_prefill(CONF_DEMAND_PERSONS, d)
+            ): selector.EntitySelector(
+                selector.EntitySelectorConfig(domain="input_number")
+            ),
+            vol.Optional(
+                CONF_DEMAND_KWH_PER_PERSON,
+                description=_prefill(CONF_DEMAND_KWH_PER_PERSON, d),
+            ): selector.EntitySelector(
+                selector.EntitySelectorConfig(domain="input_number")
+            ),
+            vol.Optional(
+                CONF_DEMAND_TARGET, description=_prefill(CONF_DEMAND_TARGET, d)
+            ): selector.EntitySelector(
+                selector.EntitySelectorConfig(domain="input_number")
+            ),
+            vol.Optional(
+                CONF_DEMAND_CURRENT, description=_prefill(CONF_DEMAND_CURRENT, d)
+            ): selector.EntitySelector(
+                selector.EntitySelectorConfig(domain="sensor")
+            ),
+            vol.Optional(
+                CONF_DEMAND_KWH_PER_UNIT,
+                description=_prefill(CONF_DEMAND_KWH_PER_UNIT, d),
+            ): selector.EntitySelector(
+                selector.EntitySelectorConfig(domain="input_number")
             ),
         }
     )
@@ -391,6 +423,11 @@ class LoadSubentryFlowHandler(ConfigSubentryFlow):
             CONF_HOURS_ENTITY,
             CONF_MAX_PRICE_ENTITY,
             CONF_SCHEDULE_ENABLED_ENTITY,
+            CONF_DEMAND_PERSONS,
+            CONF_DEMAND_KWH_PER_PERSON,
+            CONF_DEMAND_TARGET,
+            CONF_DEMAND_CURRENT,
+            CONF_DEMAND_KWH_PER_UNIT,
         ):
             self._data.pop(key, None)
         self._data.update(_clean(user_input))
@@ -414,6 +451,11 @@ class LoadSubentryFlowHandler(ConfigSubentryFlow):
             CONF_HOURS_ENTITY,
             CONF_MAX_PRICE_ENTITY,
             CONF_SCHEDULE_ENABLED_ENTITY,
+            CONF_DEMAND_PERSONS,
+            CONF_DEMAND_KWH_PER_PERSON,
+            CONF_DEMAND_TARGET,
+            CONF_DEMAND_CURRENT,
+            CONF_DEMAND_KWH_PER_UNIT,
         ):
             self._data.pop(key, None)
         return self._finish()

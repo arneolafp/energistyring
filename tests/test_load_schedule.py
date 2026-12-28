@@ -422,3 +422,142 @@ class TestVinduer:
         status = load.get_status()
         assert status["scheduled_slots"] == 4
         assert [v["label"] for v in status["windows"]] == ["02:00–06:00"]
+
+
+class TestBehovsmodellen:
+    """Etterslep og reserve, som svarer på hver sin ting.
+
+    Tallene er hyttas egne: 200 l bereder på 1,95 kW, 0,23 kWh per grad,
+    2,0 kWh per person og døgn.
+    """
+
+    BASE = {
+        "name": "VVB",
+        "switch": "switch.vvb",
+        "hours_needed_entity": "input_number.vvb_timer_behov",
+        "deadline_entity": "input_number.vvb_deadline",
+    }
+
+    def _load(self, mock_app, mock_price_engine, auto_calc, states):
+        full = dict(states)
+        full.setdefault("input_number.vvb_deadline", "6")
+        mock_app.get_state = MagicMock(side_effect=lambda e, **kw: full.get(e, "unknown"))
+        return ScheduledLoad(
+            mock_app, mock_price_engine, {**self.BASE, "auto_calc": auto_calc}
+        )
+
+    def test_personer_alene_uten_sensor(self, mock_app, mock_price_engine):
+        """Den vanlige veien inn: belegget vet man, tanken er ikke målt."""
+        load = self._load(
+            mock_app,
+            mock_price_engine,
+            {
+                "power_kw": 1.95,
+                "persons_entity": "input_number.hytta_antall_personer",
+                "kwh_per_person": 2.0,
+            },
+            {"input_number.hytta_antall_personer": "4"},
+        )
+        # 4 x 2,0 = 8 kWh; 8 / 1,95 = 4,10 t → opp til 4,25
+        assert load.hours_needed == 4.25
+
+    def test_tom_hytte_trenger_ingenting(self, mock_app, mock_price_engine):
+        load = self._load(
+            mock_app,
+            mock_price_engine,
+            {
+                "power_kw": 1.95,
+                "persons_entity": "input_number.hytta_antall_personer",
+                "kwh_per_person": 2.0,
+            },
+            {"input_number.hytta_antall_personer": "0"},
+        )
+        assert load.hours_needed == 0.0
+
+    def test_etterslep_og_reserve_legges_sammen(self, mock_app, mock_price_engine):
+        load = self._load(
+            mock_app,
+            mock_price_engine,
+            {
+                "target_entity": "input_number.vvb_maal_temp",
+                "current_entity": "sensor.vvb_temperatur",
+                "kwh_per_unit": 0.23,
+                "power_kw": 1.95,
+                "persons_entity": "input_number.hytta_antall_personer",
+                "kwh_per_person": 2.0,
+            },
+            {
+                "input_number.vvb_maal_temp": "65",
+                "sensor.vvb_temperatur": "50",
+                "input_number.hytta_antall_personer": "2",
+            },
+        )
+        # etterslep 15 x 0,23 = 3,45; reserve 2 x 2,0 = 4,0; sum 7,45
+        # 7,45 / 1,95 = 3,82 t → opp til 4,0
+        assert load.hours_needed == 4.0
+
+    def test_maalet_naadd_men_folk_er_der(self, mock_app, mock_price_engine):
+        """Forskjellen fra den gamle modellen.
+
+        Tanken er varm nok nå, men fire personer skal dusje. Et rent
+        etterslepsregnestykke ville svart null og latt dem gå tomme.
+        """
+        load = self._load(
+            mock_app,
+            mock_price_engine,
+            {
+                "target_entity": "input_number.vvb_maal_temp",
+                "current_entity": "sensor.vvb_temperatur",
+                "kwh_per_unit": 0.23,
+                "power_kw": 1.95,
+                "persons_entity": "input_number.hytta_antall_personer",
+                "kwh_per_person": 2.0,
+            },
+            {
+                "input_number.vvb_maal_temp": "65",
+                "sensor.vvb_temperatur": "67",
+                "input_number.hytta_antall_personer": "4",
+            },
+        )
+        assert load.hours_needed == 4.25
+
+    def test_kalibreringen_kan_ligge_i_hjelpere(self, mock_app, mock_price_engine):
+        """Tallene skal kunne justeres uten å gå via konfigurasjonsflyten."""
+        load = self._load(
+            mock_app,
+            mock_price_engine,
+            {
+                "power_kw": "input_number.vvb_effekt_kw",
+                "persons_entity": "input_number.hytta_antall_personer",
+                "kwh_per_person": "input_number.vvb_kwh_per_person",
+            },
+            {
+                "input_number.vvb_effekt_kw": "1.95",
+                "input_number.hytta_antall_personer": "4",
+                "input_number.vvb_kwh_per_person": "2.0",
+            },
+        )
+        assert load.hours_needed == 4.25
+
+    def test_ulest_sensor_faller_ikke_tilbake_paa_null_grader(
+        self, mock_app, mock_price_engine
+    ):
+        """En sensor som ikke svarer skal ikke se ut som en iskald tank.
+
+        `_get_float` gir 0 på «unknown». Uten vern ville etterslepet blitt
+        65 grader, og berederen hadde fått beskjed om å gå i sju timer.
+        """
+        load = self._load(
+            mock_app,
+            mock_price_engine,
+            {
+                "target_entity": "input_number.vvb_maal_temp",
+                "current_entity": "sensor.vvb_temperatur",
+                "kwh_per_unit": 0.23,
+                "power_kw": 1.95,
+            },
+            {"input_number.vvb_maal_temp": "65"},
+        )
+        assert load.hours_needed < 7.0, (
+            "en død sensor må ikke leses som 0 grader i tanken"
+        )

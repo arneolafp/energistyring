@@ -13,6 +13,12 @@ from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_DEADLINE_ENTITY,
+    CONF_DEMAND_CURRENT,
+    CONF_DEMAND_KWH_PER_PERSON,
+    CONF_DEMAND_KWH_PER_UNIT,
+    CONF_DEMAND_PERSONS,
+    CONF_DEMAND_TARGET,
+    CONF_POWER_KW,
     CONF_ENTITY,
     CONF_HOURS_ENTITY,
     CONF_MAX_PRICE_ENTITY,
@@ -168,21 +174,46 @@ class EnergistyringCoordinator:
                 # Et rom har ingen frist å rekke. Planlegging gjelder laster
                 # som skal gå et antall timer, ikke holde en temperatur.
                 continue
-            loads.append(
-                ScheduledLoad(
-                    self.adapter,
-                    self.price_engine,
-                    {
-                        "name": sub.title or entity,
-                        "switch": entity,
-                        "hours_needed_entity": data.get(CONF_HOURS_ENTITY, ""),
-                        "deadline_entity": deadline,
-                        "max_price_entity": data.get(CONF_MAX_PRICE_ENTITY),
-                        "enabled_entity": data.get(CONF_SCHEDULE_ENABLED_ENTITY),
-                    },
-                )
-            )
+            cfg: dict[str, Any] = {
+                "name": sub.title or entity,
+                "switch": entity,
+                "hours_needed_entity": data.get(CONF_HOURS_ENTITY, ""),
+                "deadline_entity": deadline,
+                "max_price_entity": data.get(CONF_MAX_PRICE_ENTITY),
+                "enabled_entity": data.get(CONF_SCHEDULE_ENABLED_ENTITY),
+            }
+            demand = self._demand_config(data)
+            if demand:
+                cfg["auto_calc"] = demand
+            loads.append(ScheduledLoad(self.adapter, self.price_engine, cfg))
         return loads
+
+    @staticmethod
+    def _demand_config(data: dict[str, Any]) -> dict[str, Any]:
+        """Behovsberegningen, om den er satt opp.
+
+        De to leddene settes opp hver for seg. Reserven trenger bare belegget,
+        og virker derfor uten noen sensor montert — det er den vanlige veien
+        inn. Etterslepet krever både mål og måling; mangler det ene, er det
+        ingenting å regne på, og leddet utelates helt heller enn å gjette.
+
+        Effekten hentes fra lastens eget anslag. Den står der allerede, og to
+        steder å stille samme tall er ett for mye.
+        """
+        demand: dict[str, Any] = {}
+
+        if data.get(CONF_DEMAND_PERSONS):
+            demand["persons_entity"] = data[CONF_DEMAND_PERSONS]
+            demand["kwh_per_person"] = data.get(CONF_DEMAND_KWH_PER_PERSON, 0.0)
+
+        if data.get(CONF_DEMAND_TARGET) and data.get(CONF_DEMAND_CURRENT):
+            demand["target_entity"] = data[CONF_DEMAND_TARGET]
+            demand["current_entity"] = data[CONF_DEMAND_CURRENT]
+            demand["kwh_per_unit"] = data.get(CONF_DEMAND_KWH_PER_UNIT, 0.0)
+
+        if demand:
+            demand["power_kw"] = data.get(CONF_POWER_KW, 0.0)
+        return demand
 
     def _submit_schedule(self, now: datetime) -> None:
         """La planleggeren melde ønskene sine for denne ticken.
