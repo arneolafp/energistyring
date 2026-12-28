@@ -7,9 +7,11 @@ energistyringa kaller `turn_on` eller `turn_off` på en styrt last.
 To ting holdes rede på, og begge fordi de krever en skriving ingen ba om
 direkte:
 
-**Hva vi har slått på.** Slipper siste lag en last vi selv slo på, må den av.
-Uten det blir VVB stående og varme fordi et lag ble skrudd av — den samme
-feilen som et scene-snapshot som fanget en midlertidig verdi som normalen.
+**Hva vi overstyrte.** Slipper siste lag en last vi har rørt, settes den
+tilbake til det den sto på før vi blandet oss. Det går begge veier, og må gjøre
+det: planleggeren slår VVB *på* i billige timer, mens effektvakta slår laderen
+*av* for å berge timen. Husket vi bare det første, ble alt vakten kuttet
+stående av for alltid — den ville sluppet nektet og ingen ville slått på igjen.
 
 **Hva vi aldri rørte.** En last ingen lag har et ønske om, lar vi være. Det er
 forskjellen på «ingen vil ha den på» og «noen krever den av», og den
@@ -42,9 +44,11 @@ class LoadWriter:
         # last er gitt tilbake, som er det eneste tilfellet som krever en
         # ekstra skriving.
         self._held: set[str] = set()
-        # Laster vi selv slo på. Vi slår bare av igjen det vi slo på — aldri
-        # noe eieren satte.
+        # Laster som står på fordi vi slo dem på. Ren observasjon, til status.
         self._switched_on: set[str] = set()
+        # Hva lasten sto på første gang vi overstyrte den. Dette er det vi gir
+        # tilbake ved slipp — ikke dagens tilstand, som kan være vår egen.
+        self._overridden: dict[str, bool] = {}
 
     @property
     def held(self) -> frozenset[str]:
@@ -71,33 +75,49 @@ class LoadWriter:
     # -- overgangen tilbake --------------------------------------------
 
     def _release(self, entity: str) -> int:
-        """Gi lasten tilbake til eieren.
+        """Gi lasten tilbake til eieren, slik vi fant den.
 
-        Slår den av hvis vi slo den på. Lot vi den være, lar vi den være.
+        Rørte vi den aldri, lar vi den være. Det er forskjellen på en last
+        eieren selv satte og en vi har overstyrt.
         """
         if entity not in self._held:
             return 0
 
         writes = 0
-        if entity in self._switched_on:
-            log.info("Energistyring: slipper %s og slår den av igjen", entity)
-            if self._set(entity, False):
-                writes += 1
-        else:
+        prior = self._overridden.get(entity)
+        if prior is None:
             log.info("Energistyring: slipper %s som den står", entity)
+        else:
+            log.info(
+                "Energistyring: slipper %s og setter den tilbake til %s",
+                entity,
+                "på" if prior else "av",
+            )
+            if self._set(entity, prior):
+                writes += 1
 
+        self._overridden.pop(entity, None)
         self._held.discard(entity)
+        self._switched_on.discard(entity)
         return writes
 
     # -- selve skrivingen ----------------------------------------------
 
     def _set(self, entity: str, desired: bool) -> bool:
         """Sett lasten, men bare hvis den ikke allerede står der."""
-        if self._current(entity) is desired:
+        current = self._current(entity)
+        if current is desired:
             # Bokføringen må stemme selv når vi ikke skriver: står lasten
             # allerede på fordi eieren slo den på, har ikke vi slått den på,
             # og skal ikke slå den av når vi slipper.
             return False
+
+        # Første gang vi overstyrer lasten, husk hva den sto på. Senere
+        # skrivinger er våre egne og sier ingenting om eierens vilje.
+        # En ulesbar tilstand bokføres ikke: da vet vi ikke hva vi skal
+        # gi tilbake, og å gjette ville vært verre enn å la den stå.
+        if entity not in self._overridden and current is not None:
+            self._overridden[entity] = current
 
         if desired:
             self._app.turn_on(entity)

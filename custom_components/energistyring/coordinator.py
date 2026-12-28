@@ -40,6 +40,8 @@ from .metering import (
     resolve_ceiling,
     resolve_limit,
 )
+from .load_resolver import LoadResolver
+from .load_writer import LoadWriter
 from .peak_guard import PeakGuard
 from .resolver import SetpointResolver
 from .writer import SetpointWriter
@@ -80,6 +82,11 @@ class EnergistyringCoordinator:
         self.resolver = SetpointResolver()
         self.writer = SetpointWriter(self.adapter)
 
+        # Det samme for bryterlastene: VVB, lader, varmekabler. Hit melder
+        # prisstyringa ønsker når den kobles på, og vakten sitt nekt vinner.
+        self.load_resolver = LoadResolver()
+        self.load_writer = LoadWriter(self.adapter)
+
         self.guard = PeakGuard(
             self.adapter,
             {
@@ -97,6 +104,7 @@ class EnergistyringCoordinator:
                 "stages": [],
             },
             self.resolver,
+            self.load_resolver,
         )
 
         # Regnes ut med én gang, ikke først ved neste tick. Entitetene lages
@@ -174,6 +182,7 @@ class EnergistyringCoordinator:
             self.guard.update(now)
             # Vakten har meldt inn eller sluppet ønsker. Nå settes resultatet.
             self.writer.apply(self.guard.resolve_targets())
+            self.load_writer.apply(self.guard.resolve_loads())
         except Exception:  # noqa: BLE001 - a bad tick must not kill the timer
             _LOGGER.exception("Energistyring: feil i kontrolløkka")
 

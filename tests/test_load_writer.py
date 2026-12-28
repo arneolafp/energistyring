@@ -87,6 +87,23 @@ class TestOvergangenTilbake:
         assert app.calls == [("off", VVB)]
         assert writer.held == frozenset()
 
+    def test_slipper_og_slaar_paa_igjen_det_vi_slo_av(self, setup):
+        """Effektvaktas tilfelle: vi tok lasten fra eieren, og gir den tilbake.
+
+        Writeren ble skrevet for planleggeren, som slår laster *på*. Vakten
+        gjør det motsatte. Husket writeren bare det den hadde slått på, ble
+        alt vakten kuttet stående av for alltid.
+        """
+        app, writer, r = setup
+        app.states[VVB] = "on"
+        r.request("effektvakt", VVB, False, binding=True)
+        assert writer.apply(resolutions(r, VVB)) == 1
+        assert app.calls == [("off", VVB)]
+
+        r.release("effektvakt", VVB)
+        assert writer.apply(resolutions(r, VVB)) == 1
+        assert app.states[VVB] == "on"
+
     def test_lar_staa_det_eieren_selv_slo_paa(self, setup):
         """Sto lasten på før vi fikk en mening, er den ikke vår å slå av."""
         app, writer, r = setup

@@ -4,6 +4,8 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
+from energistyring_load_resolver import LoadResolver
+from energistyring_load_writer import LoadWriter
 from energistyring_peak_guard import PeakGuard
 from energistyring_resolver import SetpointResolver
 from energistyring_writer import SetpointWriter
@@ -103,7 +105,24 @@ def config():
 
 def guard(states, attributes, config):
     app = FakeApp(states, attributes)
-    return PeakGuard(app, config, SetpointResolver()), app
+    return PeakGuard(app, config, SetpointResolver(), LoadResolver()), app
+
+
+def driven(g, app):
+    """En tick slik koordinatoren kjører den: vakten melder, writerne skriver.
+
+    Vakten rører ikke lenger entitetene selv — verken settpunkter eller
+    brytere. Tester som vil se en skriving må derfor ha writeren med.
+    """
+    setpoints = SetpointWriter(app)
+    loads = LoadWriter(app)
+
+    def tick(moment):
+        g.update(moment)
+        setpoints.apply(g.resolve_targets())
+        loads.apply(g.resolve_loads())
+
+    return tick
 
 
 def target_for(g, entity, base):
@@ -134,8 +153,9 @@ class TestProjection:
 class TestShedding:
     def test_sheds_charger_first(self, states, attributes, config):
         g, app = guard(states, attributes, config)
+        tick = driven(g, app)
         states["sensor.active_power_import_q1_q4"] = "7000"
-        g.update(datetime(2026, 1, 5, 18, 0, tzinfo=TZ))
+        tick(datetime(2026, 1, 5, 18, 0, tzinfo=TZ))
 
         assert ("turn_off", "switch.ladet") in app.calls
         assert ("turn_off", "switch.vvb") not in app.calls
@@ -143,24 +163,26 @@ class TestShedding:
 
     def test_sheds_one_stage_per_tick(self, states, attributes, config):
         g, app = guard(states, attributes, config)
+        tick = driven(g, app)
         states["sensor.active_power_import_q1_q4"] = "9000"
         now = datetime(2026, 1, 5, 18, 0, tzinfo=TZ)
 
-        g.update(now)
+        tick(now)
         # Still over, but inside the settle window — no second cut yet
-        g.update(now + timedelta(seconds=20))
+        tick(now + timedelta(seconds=20))
         assert [c for c in app.calls if c[0] == "turn_off"] == [("turn_off", "switch.ladet")]
 
         # After the settle window the next stage goes
-        g.update(now + timedelta(seconds=90))
+        tick(now + timedelta(seconds=90))
         assert ("turn_off", "switch.vvb") in app.calls
 
     def test_skips_already_off_stage_without_burning_a_tick(self, states, attributes, config):
         states["switch.ladet"] = "off"
         g, app = guard(states, attributes, config)
+        tick = driven(g, app)
         states["sensor.active_power_import_q1_q4"] = "9000"
 
-        g.update(datetime(2026, 1, 5, 18, 0, tzinfo=TZ))
+        tick(datetime(2026, 1, 5, 18, 0, tzinfo=TZ))
         # Charger was already off, so VVB is cut in the same tick
         assert ("turn_off", "switch.vvb") in app.calls
 
@@ -197,28 +219,30 @@ class TestShedding:
 class TestReassert:
     def test_holds_shed_switch_down_if_something_turns_it_on(self, states, attributes, config):
         g, app = guard(states, attributes, config)
+        tick = driven(g, app)
         now = datetime(2026, 1, 5, 18, 0, tzinfo=TZ)
         states["sensor.active_power_import_q1_q4"] = "7000"
-        g.update(now)
+        tick(now)
 
         # Another automation flips it back on
         states["switch.ladet"] = "on"
-        g.update(now + timedelta(seconds=20))
+        tick(now + timedelta(seconds=20))
         assert app.calls.count(("turn_off", "switch.ladet")) == 2
 
 
 class TestRestore:
     def test_restores_when_headroom_returns(self, states, attributes, config):
         g, app = guard(states, attributes, config)
+        tick = driven(g, app)
         now = datetime(2026, 1, 5, 18, 0, tzinfo=TZ)
         states["sensor.active_power_import_q1_q4"] = "7000"
-        g.update(now)
+        tick(now)
         assert g.is_shed("switch.ladet")
 
         # Big load disappears; charger draws 1.4 kW measured
         states["sensor.active_power_import_q1_q4"] = "500"
         states["sensor.effekt_denne_timen"] = "0.2"
-        g.update(now + timedelta(seconds=400))
+        tick(now + timedelta(seconds=400))
 
         assert ("turn_on", "switch.ladet") in app.calls
         assert not g.is_shed("switch.ladet")
@@ -292,13 +316,14 @@ class TestStagePower:
 class TestDisabled:
     def test_releases_everything_when_switched_off(self, states, attributes, config):
         g, app = guard(states, attributes, config)
+        tick = driven(g, app)
         now = datetime(2026, 1, 5, 18, 0, tzinfo=TZ)
         states["sensor.active_power_import_q1_q4"] = "7000"
-        g.update(now)
+        tick(now)
         assert g.is_shed("switch.ladet")
 
         states["input_boolean.energistyring_aktiv"] = "off"
-        g.update(now + timedelta(seconds=30))
+        tick(now + timedelta(seconds=30))
 
         assert ("turn_on", "switch.ladet") in app.calls
         assert not g.is_shed("switch.ladet")
@@ -400,19 +425,20 @@ class TestLadderFromIntegration:
     def test_editing_the_ladder_releases_held_loads(self, states, attributes, config):
         """A switch we turned off must not be stranded when its stage vanishes."""
         g, app = guard(states, attributes, ladder_config(config))
+        tick = driven(g, app)
         app.set_ladder(LADDER, [
             {"name": "Lader", "type": "switch", "entities": ["switch.ladet"], "power_kw": 3.6},
         ], state="1")
         now = datetime(2026, 1, 5, 18, 0, tzinfo=TZ)
         states["sensor.active_power_import_q1_q4"] = "9000"
-        g.update(now)
+        tick(now)
         assert g.is_shed("switch.ladet")
 
         # User removes the charger from the ladder entirely
         app.set_ladder(LADDER, [
             {"name": "VVB", "type": "switch", "entities": ["switch.vvb"], "power_kw": 2.0},
         ], state="1")
-        g.update(now + timedelta(seconds=20))
+        tick(now + timedelta(seconds=20))
 
         assert ("turn_on", "switch.ladet") in app.calls
         assert not g.is_shed("switch.ladet")
@@ -511,9 +537,10 @@ class TestUnavailableEntities:
     def test_unavailable_switch_is_skipped_for_the_next_stage(self, states, attributes, config):
         states["switch.ladet"] = "unavailable"
         g, app = guard(states, attributes, config)
+        tick = driven(g, app)
         states["sensor.active_power_import_q1_q4"] = "9000"
 
-        g.update(datetime(2026, 1, 5, 18, 0, tzinfo=TZ))
+        tick(datetime(2026, 1, 5, 18, 0, tzinfo=TZ))
 
         # The charger is gone, so VVB is cut in the same tick rather than
         # burning the settle window on a device that draws nothing.
@@ -551,15 +578,16 @@ class TestUnavailableEntities:
     def test_a_returning_device_is_used_again(self, states, attributes, config):
         states["switch.ladet"] = "unavailable"
         g, app = guard(states, attributes, config)
+        tick = driven(g, app)
         now = datetime(2026, 1, 5, 18, 0, tzinfo=TZ)
         states["sensor.active_power_import_q1_q4"] = "9000"
-        g.update(now)
+        tick(now)
         assert ("turn_off", "switch.ladet") not in app.calls
 
         # Zigbee comes back
         states["switch.ladet"] = "on"
         g.stages[0].shed = False
-        g.update(now + timedelta(seconds=90))
+        tick(now + timedelta(seconds=90))
         assert ("turn_off", "switch.ladet") in app.calls
 
 

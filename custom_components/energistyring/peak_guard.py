@@ -45,6 +45,7 @@ from .resolver import MODE_OFF
 
 if TYPE_CHECKING:
     from .ha_adapter import HomeAssistantAdapter
+    from .load_resolver import LoadResolution, LoadResolver
     from .resolver import Resolution, SetpointResolver
 
 log = logging.getLogger(__name__)
@@ -112,11 +113,20 @@ class PeakGuard:
         app: HomeAssistantAdapter,
         config: dict[str, Any],
         resolver: SetpointResolver,
+        load_resolver: LoadResolver,
     ) -> None:
         self._app = app
         # Vakten skriver ikke lenger til klimaentitetene selv. Den melder inn
         # bindende ønsker, og resolveren avgjør sammen med de andre lagene.
         self.resolver = resolver
+        # Det samme for bryterlastene. Før gikk de rett på `turn_off`, med en
+        # egen rutine som holdt dem nede mot alt annet som måtte røre dem.
+        # Nå melder vakten et nekt, og `LoadWriter` setter svaret.
+        self.load_resolver = load_resolver
+        # Brytere vi har rørt. Trengs fordi en last kan forsvinne ut av trappa
+        # mens vi holder den nede: da finnes den ikke lenger å regne ut, og
+        # writeren ville aldri fått vite at den er gitt tilbake.
+        self._load_entities: set[str] = set()
         self._power_entity: str = config["power_entity"]
         self._energy_entity: str = config["hour_energy_entity"]
         self._limit_entity: str = config["limit_entity"]
@@ -608,10 +618,18 @@ class PeakGuard:
             if not stage.shed:
                 continue
             if stage.kind == SWITCH:
+                # Ønsket meldes inn på nytt, som på klimasiden, så en endret
+                # begrunnelse følger med. Å *håndheve* det er ikke lenger denne
+                # metodens jobb: `LoadWriter` sammenligner ønske mot tilstand
+                # hver tick, og slår lasten av igjen om noe annet slo den på.
                 for entity in stage.entities:
-                    if self._app.get_state(entity) == "on":
-                        log.info("Energistyring: holder %s av", entity)
-                        self._app.turn_off(entity)
+                    self.load_resolver.request(
+                        LAYER,
+                        entity,
+                        on=False,
+                        binding=True,
+                        reason=f"{stage.name} kuttet for å holde timen under grensen",
+                    )
             else:
                 # Ønsket meldes inn på nytt hvert tick, så en endret
                 # senking eller grunnlinje slår gjennom.
@@ -637,9 +655,20 @@ class PeakGuard:
             for entity in stage.entities:
                 if not self.is_available(entity):
                     continue
-                if self._app.get_state(entity) != "off":
-                    self._app.turn_off(entity)
-                    changed = True
+                self.load_resolver.request(
+                    LAYER,
+                    entity,
+                    on=False,
+                    binding=True,
+                    reason=f"{stage.name} kuttet for å holde timen under grensen",
+                )
+                self._load_entities.add(entity)
+                # Nektet er meldt inn, og da *må* trinnet bokføres — også om
+                # lasten alt sto av. Et trinn som ikke er bokført blir aldri
+                # gjenopprettet, og nektet ville blitt stående for alltid uten
+                # at noen visste om det. Samme lærdom som på klimasiden, der
+                # stua sto senket i en halvtime mens statusen meldte alt vel.
+                changed = True
         else:
             action = candidacy.cut_action if candidacy else ACTION_REDUCE
             for entity in stage.entities:
@@ -669,7 +698,10 @@ class PeakGuard:
     def _restore(self, stage: ShedStage) -> None:
         if stage.kind == SWITCH:
             for entity in stage.entities:
-                self._app.turn_on(entity)
+                # Slipp nektet. Om lasten faktisk slås på igjen avgjør de andre
+                # lagene: slo vakten den av, slår `LoadWriter` den på igjen;
+                # sto den av fordi eieren ville det, blir den stående.
+                self.load_resolver.release(LAYER, entity)
         else:
             for entity in stage.entities:
                 self.resolver.release(LAYER, entity)
@@ -764,6 +796,32 @@ class PeakGuard:
                 if base is not None:
                     targets[entity] = self.resolver.resolve(entity, base)
         return targets
+
+    def resolve_loads(self) -> dict[str, LoadResolution]:
+        """Om hver bryterlast skal stå på, med begrunnelse.
+
+        Brytersidens motstykke til `resolve_targets`. Alle styrte brytere er
+        med, også de ingen lag har en mening om — det er slik `LoadWriter` får
+        vite at en last er gitt tilbake til eieren.
+        """
+        loads: dict[str, LoadResolution] = {}
+        in_ladder = {
+            entity
+            for stage in self.stages
+            if stage.kind == SWITCH
+            for entity in stage.entities
+        }
+        # Foreldreløse laster er med. Fjerner brukeren laderen fra trappa mens
+        # den står kuttet, forsvinner trinnet — og uten dette ble bryteren
+        # stående av for alltid, fordi ingen lenger regnet den ut.
+        for entity in in_ladder | self._load_entities:
+            if not self.is_available(entity):
+                continue
+            loads[entity] = self.load_resolver.resolve(entity)
+
+        # Er slippet meldt fra om, trenger vi ikke huske lasten lenger.
+        self._load_entities -= {e for e, r in loads.items() if r.untouched}
+        return loads
 
     def _current_target(self, entity: str) -> float | None:
         try:
