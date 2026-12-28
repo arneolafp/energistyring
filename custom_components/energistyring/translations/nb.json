@@ -76,8 +76,8 @@
           "data_description": {
             "setpoint_entity": "Lar vakten gjenopprette det varmestyringen har bestemt, i stedet for en utdatert verdi.",
             "min_temp": "Klimaentitetens egen nedre grense. Varmepumpa nekter under 16.",
-            "temp_entity": "Brukes naar termostatens egen maaling ikke er rommet. Badets termostat staar i gangen; uten dette vernet vakten gangen og trodde den vernet badet.",
-            "external_setpoint": "Slaa paa naar en annen automasjon skriver settpunktet, som hysteresen paa badet. Da kuttes lasten med av i stedet for en senking — en senking ville blitt overskrevet innen minuttet."
+            "temp_entity": "Brukes når termostatens egen måling ikke er rommet. Badets termostat står i gangen; uten dette vernet vakten gangen og trodde den vernet badet.",
+            "external_setpoint": "Slå på når en annen automasjon skriver settpunktet, som hysteresen på badet. Da kuttes lasten med av i stedet for en senking — en senking ville blitt overskrevet innen minuttet."
           }
         },
         "reconfigure_climate": {
@@ -92,8 +92,8 @@
           "data_description": {
             "setpoint_entity": "Lar vakten gjenopprette det varmestyringen har bestemt, i stedet for en utdatert verdi.",
             "min_temp": "Klimaentitetens egen nedre grense. Varmepumpa nekter under 16.",
-            "temp_entity": "Brukes naar termostatens egen maaling ikke er rommet. Badets termostat staar i gangen; uten dette vernet vakten gangen og trodde den vernet badet.",
-            "external_setpoint": "Slaa paa naar en annen automasjon skriver settpunktet, som hysteresen paa badet. Da kuttes lasten med av i stedet for en senking — en senking ville blitt overskrevet innen minuttet."
+            "temp_entity": "Brukes når termostatens egen måling ikke er rommet. Badets termostat står i gangen; uten dette vernet vakten gangen og trodde den vernet badet.",
+            "external_setpoint": "Slå på når en annen automasjon skriver settpunktet, som hysteresen på badet. Da kuttes lasten med av i stedet for en senking — en senking ville blitt overskrevet innen minuttet."
           }
         }
       }

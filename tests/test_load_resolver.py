@@ -33,9 +33,9 @@ class TestUendret:
         """
         fri = r.resolve(VVB)
         r.request("pris", VVB, False)
-        avslaatt = r.resolve(VVB)
-        assert fri.desired == avslaatt.desired is False
-        assert fri.untouched and not avslaatt.untouched
+        nektet = r.resolve(VVB)
+        assert fri.desired == nektet.desired is False
+        assert fri.untouched and not nektet.untouched
 
 
 class TestOensker:
