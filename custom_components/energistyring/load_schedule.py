@@ -233,6 +233,34 @@ class ScheduledLoad:
 
     # -- innsyn ----------------------------------------------------------
 
+    def windows(self) -> list[dict]:
+        """Planen som sammenhengende vinduer, ikke løse intervaller.
+
+        Fire kvarter på rad er ett vindu, ikke fire rader. Med
+        kvartersoppløsning er det forskjellen på en plan man kan lese og
+        seksten linjer man ikke orker. Samme grunn som at resten av modulen
+        regner i intervaller: oppløsningen skal ikke lekke ut.
+        """
+        if not self.schedule:
+            return []
+
+        ordered = sorted(self.schedule, key=lambda s: s.start)
+        vinduer: list[dict] = []
+        start, slutt = ordered[0].start, ordered[0].end
+        priser = [ordered[0].price]
+
+        for slot in ordered[1:]:
+            if slot.start == slutt:
+                slutt = slot.end
+                priser.append(slot.price)
+                continue
+            vinduer.append(_vindu(start, slutt, priser))
+            start, slutt, priser = slot.start, slot.end, [slot.price]
+
+        vinduer.append(_vindu(start, slutt, priser))
+        return vinduer
+
+
     def get_status(self) -> dict:
         """Statusen, slik sensoren og feilsøkingen trenger den."""
         return {
@@ -242,6 +270,7 @@ class ScheduledLoad:
             "deadline_hour": self.deadline_hour,
             "max_price": self.max_price,
             "scheduled_slots": len(self.schedule),
+            "windows": self.windows(),
             "schedule": [
                 {
                     "start": s.start.isoformat(),
@@ -251,3 +280,15 @@ class ScheduledLoad:
                 for s in sorted(self.schedule, key=lambda s: s.start)
             ],
         }
+
+
+def _vindu(start, slutt, priser: list[float]) -> dict:
+    """Ett sammenhengende vindu, med prisspennet det dekker."""
+    return {
+        "start": start.isoformat(),
+        "end": slutt.isoformat(),
+        "label": f"{start:%H:%M}\u2013{slutt:%H:%M}",
+        "hours": round((slutt - start).total_seconds() / 3600, 2),
+        "min_price": round(min(priser), 4),
+        "max_price": round(max(priser), 4),
+    }

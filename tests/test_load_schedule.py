@@ -345,3 +345,80 @@ class TestAutoCalc:
 
         load = ScheduledLoad(mock_app, mock_price_engine, config)
         assert load.hours_needed == 0.0
+
+
+class TestVinduer:
+    """Planen slått sammen til sammenhengende vinduer.
+
+    Med kvartersoppløsning blir fire timer seksten intervaller. Vises de som
+    seksten rader, er planen ulesbar — og da hjelper det ikke at den er
+    riktig.
+    """
+
+    def _load(self, mock_app, mock_price_engine, vvb_config, slots):
+        load = ScheduledLoad(mock_app, mock_price_engine, vvb_config)
+        load.schedule = slots
+        return load
+
+    def test_tom_plan_gir_ingen_vinduer(self, mock_app, mock_price_engine, vvb_config):
+        load = self._load(mock_app, mock_price_engine, vvb_config, [])
+        assert load.windows() == []
+
+    def test_timer_paa_rad_blir_ett_vindu(self, mock_app, mock_price_engine, vvb_config):
+        timer = make_slots(SAMPLE_PRICES)[2:6]  # 02-06
+        load = self._load(mock_app, mock_price_engine, vvb_config, timer)
+
+        vinduer = load.windows()
+        assert len(vinduer) == 1
+        assert vinduer[0]["label"] == "02:00–06:00"
+        assert vinduer[0]["hours"] == 4.0
+
+    def test_et_hull_deler_planen(self, mock_app, mock_price_engine, vvb_config):
+        alle = make_slots(SAMPLE_PRICES)
+        load = self._load(mock_app, mock_price_engine, vvb_config, alle[2:4] + alle[8:9])
+
+        vinduer = load.windows()
+        assert [v["label"] for v in vinduer] == ["02:00–04:00", "08:00–09:00"]
+
+    def test_rekkefoelgen_spiller_ingen_rolle(self, mock_app, mock_price_engine, vvb_config):
+        """Planen er sortert på pris, ikke på tid. Vinduene må sortere selv."""
+        alle = make_slots(SAMPLE_PRICES)
+        rotete = [alle[5], alle[2], alle[4], alle[3]]
+        load = self._load(mock_app, mock_price_engine, vvb_config, rotete)
+
+        vinduer = load.windows()
+        assert len(vinduer) == 1
+        assert vinduer[0]["label"] == "02:00–06:00"
+
+    def test_prisspennet_foelger_vinduet(self, mock_app, mock_price_engine, vvb_config):
+        timer = make_slots(SAMPLE_PRICES)[2:6]
+        load = self._load(mock_app, mock_price_engine, vvb_config, timer)
+
+        vindu = load.windows()[0]
+        assert vindu["min_price"] == min(SAMPLE_PRICES[2:6])
+        assert vindu["max_price"] == max(SAMPLE_PRICES[2:6])
+
+    def test_kvarter_slaas_sammen_som_timer(self, mock_app, mock_price_engine, vvb_config):
+        base = datetime.fromisoformat("2026-03-21T02:00:00+01:00")
+        kvarter = [
+            PriceSlot(
+                price=1.0,
+                start=base + timedelta(minutes=15 * i),
+                end=base + timedelta(minutes=15 * (i + 1)),
+            )
+            for i in range(8)
+        ]
+        load = self._load(mock_app, mock_price_engine, vvb_config, kvarter)
+
+        vinduer = load.windows()
+        assert len(vinduer) == 1, "åtte kvarter på rad er ett vindu, ikke åtte"
+        assert vinduer[0]["label"] == "02:00–04:00"
+        assert vinduer[0]["hours"] == 2.0
+
+    def test_planen_er_med_i_statusen(self, mock_app, mock_price_engine, vvb_config):
+        timer = make_slots(SAMPLE_PRICES)[2:6]
+        load = self._load(mock_app, mock_price_engine, vvb_config, timer)
+
+        status = load.get_status()
+        assert status["scheduled_slots"] == 4
+        assert [v["label"] for v in status["windows"]] == ["02:00–06:00"]

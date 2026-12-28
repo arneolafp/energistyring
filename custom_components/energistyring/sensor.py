@@ -55,6 +55,11 @@ async def async_setup_entry(
         ]
     )
 
+    # Bare når det finnes priser å planlegge mot. Uten kilde ville sensoren
+    # vært en tom rad som later som den betyr noe.
+    if coordinator.price_engine is not None:
+        async_add_entities([SchedulePlanSensor(coordinator)])
+
 
 class LadderSensor(EnergistyringEntity, SensorEntity):
     """Én sensor som bærer hele trappa i attributtene sine."""
@@ -178,6 +183,92 @@ class LadderSensor(EnergistyringEntity, SensorEntity):
             "loads_total": len(all_loads),
             "loads_disabled": sum(1 for load in all_loads if not load.get(CONF_ENABLED, True)),
         }
+
+
+class SchedulePlanSensor(EnergistyringEntity, SensorEntity):
+    """Hva prisplanleggeren har bestemt, og hva som faktisk ble utfallet.
+
+    De to er ikke det samme, og det er hele grunnen til at sensoren finnes.
+    Planen kan si «VVB skal gå nå», mens effektvakta nekter fordi timen
+    ligger an til å sprenge trinnet. Uten å se begge, ser det ut som
+    planleggeren ikke virker.
+
+    Tilstanden er antall laster planen vil ha i gang akkurat nå. Attributtet
+    `loads` sier per last hva planen ville, hva som ble svaret, og hvorfor.
+    """
+
+    _attr_name = "Energistyring plan"
+    _attr_icon = "mdi:calendar-clock"
+
+    def __init__(self, coordinator) -> None:
+        super().__init__(coordinator, "schedule")
+
+    def _rows(self) -> list[dict[str, Any]]:
+        now = dt_util.as_local(dt_util.utcnow())
+        resolver = self.coordinator.load_resolver
+        rows: list[dict[str, Any]] = []
+
+        for load in self.coordinator.scheduled_loads:
+            status = load.get_status()
+            # Hva planen vil, uavhengig av om den får viljen sin.
+            planned = load.should_be_on(now) if status["enabled"] else False
+            answer = resolver.resolve(load.switch_entity)
+            rows.append(
+                {
+                    **status,
+                    "entity": load.switch_entity,
+                    "planned_now": planned,
+                    # Utfallet etter at alle lag har meldt seg.
+                    "desired_now": answer.desired,
+                    "explanation": answer.explanation,
+                    # Sant når planen ville ha lasten på, men noe nektet.
+                    "overruled": planned and not answer.desired,
+                }
+            )
+        return rows
+
+    @property
+    def native_value(self) -> int:
+        return sum(1 for row in self._rows() if row["planned_now"])
+
+    @property
+    def icon(self) -> str:
+        rows = self._rows()
+        if any(row["overruled"] for row in rows):
+            return "mdi:calendar-remove"
+        if any(row["planned_now"] for row in rows):
+            return "mdi:calendar-check"
+        return "mdi:calendar-clock"
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        rows = self._rows()
+        engine = self.coordinator.price_engine
+
+        # Nærmeste vindu som ennå ikke har begynt, på tvers av lastene. Det
+        # er svaret på «når går den i natt?», som er spørsmålet folk faktisk
+        # stiller en planlegger.
+        now = dt_util.as_local(dt_util.utcnow()).isoformat()
+        kommende = sorted(
+            (w["start"], row["name"], w["label"])
+            for row in rows
+            for w in row.get("windows", [])
+            if w["start"] > now
+        )
+
+        attrs: dict[str, Any] = {
+            "loads": rows,
+            "overruled": [row["name"] for row in rows if row["overruled"]],
+        }
+        if engine is not None:
+            attrs["price_now"] = engine.current_price
+            attrs["tomorrow_available"] = engine.tomorrow_available
+        if kommende:
+            start, name, label = kommende[0]
+            attrs["next_start"] = start
+            attrs["next_load"] = name
+            attrs["next_window"] = label
+        return attrs
 
 
 class LimitSensor(EnergistyringEntity, SensorEntity):
