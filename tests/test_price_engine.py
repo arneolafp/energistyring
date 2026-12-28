@@ -1,0 +1,150 @@
+"""Tests for PriceEngine."""
+
+from datetime import datetime, timedelta, timezone
+from unittest.mock import MagicMock
+
+import pytest
+
+from effektvakt_price_engine import PriceEngine, PriceSlot
+
+TZ = timezone(timedelta(hours=1))  # CET
+
+
+def make_slot(hour: int, price: float, day_offset: int = 0) -> PriceSlot:
+    """Helper to create a PriceSlot for a given hour."""
+    base = datetime(2026, 3, 21, tzinfo=TZ) + timedelta(days=day_offset)
+    return PriceSlot(
+        price=price,
+        start=base.replace(hour=hour, minute=0),
+        end=base.replace(hour=hour + 1 if hour < 23 else 23, minute=0 if hour < 23 else 59),
+    )
+
+
+def make_raw_entry(hour: int, price: float, day: str = "2026-03-21") -> dict:
+    start = datetime(2026, 3, 21, tzinfo=TZ) + timedelta(hours=hour)
+    end = start + timedelta(hours=1)
+    return {
+        "start": start.isoformat(),
+        "end": end.isoformat(),
+        "value": price,
+    }
+
+
+SAMPLE_PRICES = [
+    1.687, 1.671, 1.668, 1.664, 1.657, 1.667, 1.668, 1.679,  # 00-07
+    1.650, 1.609, 1.515, 1.437, 1.378, 1.385, 1.331, 1.383,  # 08-15
+    1.543, 1.669, 1.750, 1.743, 1.737, 1.681, 1.625, 1.449,  # 16-23
+]
+
+SAMPLE_RAW = [make_raw_entry(h, p) for h, p in enumerate(SAMPLE_PRICES)]
+
+
+@pytest.fixture
+def mock_app():
+    app = MagicMock()
+
+    def get_state(entity, attribute=None):
+        if attribute == "raw_today":
+            return SAMPLE_RAW
+        if attribute == "raw_tomorrow":
+            return []
+        if attribute == "tomorrow_valid":
+            return False
+        if attribute == "average":
+            return sum(SAMPLE_PRICES) / len(SAMPLE_PRICES)
+        if attribute is None:
+            return str(SAMPLE_PRICES[10])  # current = hour 10 price
+        return None
+
+    app.get_state = get_state
+    return app
+
+
+class TestPriceSlot:
+    def test_ordering_by_price(self):
+        cheap = PriceSlot(1.0, datetime(2026, 3, 21, 10, tzinfo=TZ), datetime(2026, 3, 21, 11, tzinfo=TZ))
+        expensive = PriceSlot(2.0, datetime(2026, 3, 21, 10, tzinfo=TZ), datetime(2026, 3, 21, 11, tzinfo=TZ))
+        assert cheap < expensive
+
+    def test_ordering_tiebreak_by_time(self):
+        early = PriceSlot(1.0, datetime(2026, 3, 21, 8, tzinfo=TZ), datetime(2026, 3, 21, 9, tzinfo=TZ))
+        late = PriceSlot(1.0, datetime(2026, 3, 21, 14, tzinfo=TZ), datetime(2026, 3, 21, 15, tzinfo=TZ))
+        assert early < late
+
+    def test_is_current(self):
+        slot = PriceSlot(1.0, datetime(2026, 3, 21, 10, tzinfo=TZ), datetime(2026, 3, 21, 11, tzinfo=TZ))
+        assert slot.is_current(datetime(2026, 3, 21, 10, 30, tzinfo=TZ))
+        assert not slot.is_current(datetime(2026, 3, 21, 11, 0, tzinfo=TZ))
+        assert not slot.is_current(datetime(2026, 3, 21, 9, 59, tzinfo=TZ))
+
+    def test_duration_minutes(self):
+        slot = PriceSlot(1.0, datetime(2026, 3, 21, 10, tzinfo=TZ), datetime(2026, 3, 21, 11, tzinfo=TZ))
+        assert slot.duration_minutes == 60
+
+        quarter = PriceSlot(1.0, datetime(2026, 3, 21, 10, tzinfo=TZ), datetime(2026, 3, 21, 10, 15, tzinfo=TZ))
+        assert quarter.duration_minutes == 15
+
+
+class TestPriceEngine:
+    def test_get_today_slots(self, mock_app):
+        engine = PriceEngine(mock_app, "sensor.nordpool")
+        slots = engine.get_today_slots()
+        assert len(slots) == 24
+        assert slots[0].price == 1.687  # hour 0
+        assert slots[14].price == 1.331  # hour 14 (cheapest)
+
+    def test_proxy_tomorrow(self, mock_app):
+        engine = PriceEngine(mock_app, "sensor.nordpool")
+        today = engine.get_today_slots()
+        proxy = engine.get_proxy_tomorrow(today)
+        assert len(proxy) == len(today)
+        # Proxy should be +24h
+        assert proxy[0].start == today[0].start + timedelta(days=1)
+        # Same prices
+        assert proxy[0].price == today[0].price
+
+    def test_get_available_slots_filtered(self, mock_app):
+        engine = PriceEngine(mock_app, "sensor.nordpool")
+        now = datetime(2026, 3, 21, 10, 0, tzinfo=TZ)
+        deadline = datetime(2026, 3, 21, 16, 0, tzinfo=TZ)
+        available = engine.get_available_slots(now, deadline)
+        # Should include hours 10-15 (6 hours)
+        assert len(available) == 6
+        # Should be sorted by price (cheapest first)
+        assert available[0].price <= available[1].price
+        # Cheapest in this range should be hour 14 (1.331)
+        assert available[0].price == 1.331
+
+    def test_get_cheapest_slots(self, mock_app):
+        engine = PriceEngine(mock_app, "sensor.nordpool")
+        now = datetime(2026, 3, 21, 10, 0, tzinfo=TZ)
+        deadline = datetime(2026, 3, 21, 16, 0, tzinfo=TZ)
+        cheapest = engine.get_cheapest_slots(3, now, deadline)
+        assert len(cheapest) == 3
+        prices = [s.price for s in cheapest]
+        assert prices == sorted(prices)
+
+    def test_slot_rank(self, mock_app):
+        engine = PriceEngine(mock_app, "sensor.nordpool")
+        now = datetime(2026, 3, 21, 14, 30, tzinfo=TZ)  # Hour 14 = cheapest (1.331)
+        rank, total = engine.slot_rank(now)
+        assert total == 24
+        assert rank == 0  # Cheapest slot
+
+    def test_slot_rank_expensive(self, mock_app):
+        engine = PriceEngine(mock_app, "sensor.nordpool")
+        now = datetime(2026, 3, 21, 18, 30, tzinfo=TZ)  # Hour 18 = most expensive (1.750)
+        rank, total = engine.slot_rank(now)
+        assert total == 24
+        assert rank == 23  # Most expensive
+
+    def test_midnight_crossing(self, mock_app):
+        engine = PriceEngine(mock_app, "sensor.nordpool")
+        now = datetime(2026, 3, 21, 22, 0, tzinfo=TZ)
+        deadline = datetime(2026, 3, 22, 7, 0, tzinfo=TZ)
+        all_slots = engine.get_all_slots()
+        available = engine.get_available_slots(now, deadline, all_slots)
+        # Should include tonight (22,23) + tomorrow morning (0-6) via proxy
+        assert len(available) >= 2  # At least tonight's slots
+        # With proxy: tonight 22,23 + tomorrow 0-6 = 9 slots
+        assert len(available) == 9

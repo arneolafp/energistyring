@@ -1,0 +1,347 @@
+"""Tests for ManagedLoad."""
+
+from datetime import datetime, timedelta, timezone
+from unittest.mock import MagicMock, call
+
+import pytest
+
+from effektvakt_load_resolver import LoadResolver
+from effektvakt_load_schedule import LAYER, ScheduledLoad
+from effektvakt_load_writer import LoadWriter
+from effektvakt_price_engine import PriceEngine, PriceSlot
+
+TZ = timezone(timedelta(hours=1))
+
+SAMPLE_PRICES = [
+    1.687, 1.671, 1.668, 1.664, 1.657, 1.667, 1.668, 1.679,
+    1.650, 1.609, 1.515, 1.437, 1.378, 1.385, 1.331, 1.383,
+    1.543, 1.669, 1.750, 1.743, 1.737, 1.681, 1.625, 1.449,
+]
+
+
+def make_slots(prices: list[float], base_date: str = "2026-03-21") -> list[PriceSlot]:
+    """Create hourly PriceSlots from a price list."""
+    slots = []
+    base = datetime.fromisoformat(f"{base_date}T00:00:00+01:00")
+    for h, p in enumerate(prices):
+        start = base + timedelta(hours=h)
+        end = base + timedelta(hours=h + 1)
+        slots.append(PriceSlot(price=p, start=start, end=end))
+    return slots
+
+
+@pytest.fixture
+def mock_app():
+    app = MagicMock()
+    state_map = {
+        "input_number.vvb_timer_behov": "4",
+        "input_number.vvb_deadline": "6",
+        "input_number.vvb_makspris": "0",
+        "input_boolean.spotpris_vvb_aktiv": "on",
+        "switch.vvb": "off",
+    }
+    app.get_state = MagicMock(side_effect=lambda e, **kw: state_map.get(e, "unknown"))
+    return app
+
+
+@pytest.fixture
+def mock_price_engine():
+    engine = MagicMock(spec=PriceEngine)
+    engine.current_price = 1.5
+    return engine
+
+
+@pytest.fixture
+def vvb_config():
+    return {
+        "name": "VVB",
+        "switch": "switch.vvb",
+        "hours_needed_entity": "input_number.vvb_timer_behov",
+        "deadline_entity": "input_number.vvb_deadline",
+        "max_price_entity": "input_number.vvb_makspris",
+        "enabled_entity": "input_boolean.spotpris_vvb_aktiv",
+    }
+
+
+class TestManagedLoad:
+    def test_basic_properties(self, mock_app, mock_price_engine, vvb_config):
+        load = ScheduledLoad(mock_app, mock_price_engine, vvb_config)
+        assert load.name == "VVB"
+        assert load.hours_needed == 4.0
+        assert load.deadline_hour == 6
+        assert load.is_enabled()
+
+    def test_deadline_wraps_to_tomorrow(self, mock_app, mock_price_engine, vvb_config):
+        load = ScheduledLoad(mock_app, mock_price_engine, vvb_config)
+        now = datetime(2026, 3, 21, 10, 0, tzinfo=TZ)  # 10:00, deadline=6
+        deadline = load.get_deadline(now)
+        assert deadline.day == 22  # Tomorrow
+        assert deadline.hour == 6
+
+    def test_deadline_today_if_not_passed(self, mock_app, mock_price_engine, vvb_config):
+        load = ScheduledLoad(mock_app, mock_price_engine, vvb_config)
+        now = datetime(2026, 3, 21, 3, 0, tzinfo=TZ)  # 03:00, deadline=6
+        deadline = load.get_deadline(now)
+        assert deadline.day == 21  # Today
+        assert deadline.hour == 6
+
+    def test_schedule_picks_cheapest(self, mock_app, mock_price_engine, vvb_config):
+        load = ScheduledLoad(mock_app, mock_price_engine, vvb_config)
+        all_slots = make_slots(SAMPLE_PRICES)
+        # Proxy tomorrow
+        tomorrow = [
+            PriceSlot(s.price, s.start + timedelta(days=1), s.end + timedelta(days=1))
+            for s in all_slots
+        ]
+        combined = all_slots + tomorrow
+
+        now = datetime(2026, 3, 21, 22, 0, tzinfo=TZ)
+        mock_price_engine.get_available_slots = MagicMock(
+            side_effect=lambda n, d, s=None: sorted(
+                [slot for slot in combined if slot.end > n and slot.start < d]
+            )
+        )
+
+        load.update_schedule(now, combined)
+        assert len(load.schedule) == 4  # 4 hours needed
+        # All scheduled slots should be cheaper than unscheduled ones
+        scheduled_prices = {s.price for s in load.schedule}
+        assert max(scheduled_prices) <= min(
+            s.price for s in combined
+            if s.end > now and s.start < load.get_deadline(now) and s not in load.schedule
+        )
+
+    def test_should_be_on_respects_schedule(self, mock_app, mock_price_engine, vvb_config):
+        load = ScheduledLoad(mock_app, mock_price_engine, vvb_config)
+        now = datetime(2026, 3, 22, 2, 30, tzinfo=TZ)
+
+        # Manually set schedule
+        load.schedule = [
+            PriceSlot(1.3, datetime(2026, 3, 22, 2, tzinfo=TZ), datetime(2026, 3, 22, 3, tzinfo=TZ)),
+            PriceSlot(1.4, datetime(2026, 3, 22, 3, tzinfo=TZ), datetime(2026, 3, 22, 4, tzinfo=TZ)),
+        ]
+
+        assert load.should_be_on(now)
+        assert not load.should_be_on(datetime(2026, 3, 22, 4, 30, tzinfo=TZ))
+
+    def test_max_price_blocks(self, mock_app, mock_price_engine, vvb_config):
+        state_map = {
+            "input_number.vvb_timer_behov": "4",
+            "input_number.vvb_deadline": "6",
+            "input_number.vvb_makspris": "1.35",  # Cap at 1.35
+            "input_boolean.spotpris_vvb_aktiv": "on",
+            "switch.vvb": "off",
+        }
+        mock_app.get_state = MagicMock(side_effect=lambda e, **kw: state_map.get(e, "unknown"))
+
+        load = ScheduledLoad(mock_app, mock_price_engine, vvb_config)
+        mock_price_engine.current_price = 1.40  # Above cap
+
+        load.schedule = [
+            PriceSlot(1.3, datetime(2026, 3, 22, 2, tzinfo=TZ), datetime(2026, 3, 22, 3, tzinfo=TZ)),
+        ]
+        now = datetime(2026, 3, 22, 2, 30, tzinfo=TZ)
+        assert not load.should_be_on(now)  # Blocked by price cap
+
+    def test_submit_ber_om_paa_i_et_planlagt_intervall(
+        self, mock_app, mock_price_engine, vvb_config
+    ):
+        load = ScheduledLoad(mock_app, mock_price_engine, vvb_config)
+        resolver = LoadResolver()
+        now = datetime(2026, 3, 22, 2, 30, tzinfo=TZ)
+        load.schedule = [
+            PriceSlot(1.3, datetime(2026, 3, 22, 2, tzinfo=TZ), datetime(2026, 3, 22, 3, tzinfo=TZ)),
+        ]
+        load.submit(now, resolver)
+        assert resolver.resolve("switch.vvb").desired is True
+        assert resolver.layers_on("switch.vvb") == (LAYER,)
+
+    def test_submit_ber_om_av_utenfor_planen(
+        self, mock_app, mock_price_engine, vvb_config
+    ):
+        load = ScheduledLoad(mock_app, mock_price_engine, vvb_config)
+        resolver = LoadResolver()
+        load.schedule = [
+            PriceSlot(1.3, datetime(2026, 3, 22, 2, tzinfo=TZ), datetime(2026, 3, 22, 3, tzinfo=TZ)),
+        ]
+        load.submit(datetime(2026, 3, 22, 9, 0, tzinfo=TZ), resolver)
+        assert resolver.resolve("switch.vvb").desired is False
+
+    def test_planleggeren_skriver_aldri_selv(
+        self, mock_app, mock_price_engine, vvb_config
+    ):
+        """Hele porteringens poeng: ett ønske inn, null skrivinger ut."""
+        load = ScheduledLoad(mock_app, mock_price_engine, vvb_config)
+        now = datetime(2026, 3, 22, 2, 30, tzinfo=TZ)
+        load.schedule = [
+            PriceSlot(1.3, datetime(2026, 3, 22, 2, tzinfo=TZ), datetime(2026, 3, 22, 3, tzinfo=TZ)),
+        ]
+        load.submit(now, LoadResolver())
+        mock_app.turn_on.assert_not_called()
+        mock_app.turn_off.assert_not_called()
+
+    def test_en_avslaatt_last_slippes_helt(
+        self, mock_app, mock_price_engine, vvb_config
+    ):
+        """Slås den styrte lasten av, skal eieren få bryteren tilbake —
+        ikke arve et stående ønske om «av»."""
+        resolver = LoadResolver()
+        now = datetime(2026, 3, 22, 2, 30, tzinfo=TZ)
+        slot = PriceSlot(
+            1.3, datetime(2026, 3, 22, 2, tzinfo=TZ), datetime(2026, 3, 22, 3, tzinfo=TZ)
+        )
+
+        load = ScheduledLoad(mock_app, mock_price_engine, vvb_config)
+        load.schedule = [slot]
+        load.submit(now, resolver)
+        assert not resolver.resolve("switch.vvb").untouched
+
+        state_map = {
+            "input_number.vvb_timer_behov": "4",
+            "input_number.vvb_deadline": "6",
+            "input_number.vvb_makspris": "0",
+            "input_boolean.spotpris_vvb_aktiv": "off",
+            "switch.vvb": "on",
+        }
+        mock_app.get_state = MagicMock(side_effect=lambda e, **kw: state_map.get(e, "unknown"))
+        load.submit(now, resolver)
+        assert resolver.resolve("switch.vvb").untouched
+
+
+class TestSammenMedEffektvakta:
+    """Planleggeren vil ha lasten på; vakten krever den av.
+
+    Dette er konflikten porteringen fantes for å løse. Før gikk begge rett
+    på bryteren og slo hverandre ut, tick etter tick.
+    """
+
+    @pytest.fixture
+    def oppsett(self, mock_app, mock_price_engine, vvb_config):
+        load = ScheduledLoad(mock_app, mock_price_engine, vvb_config)
+        load.schedule = [
+            PriceSlot(1.3, datetime(2026, 3, 22, 2, tzinfo=TZ), datetime(2026, 3, 22, 3, tzinfo=TZ)),
+        ]
+        return load, LoadResolver(), LoadWriter(mock_app), mock_app
+
+    def test_vakten_nekter_og_planleggeren_taper(self, oppsett):
+        load, resolver, writer, app = oppsett
+        now = datetime(2026, 3, 22, 2, 30, tzinfo=TZ)
+
+        load.submit(now, resolver)
+        resolver.request("effektvakt", "switch.vvb", False, binding=True)
+        writer.apply({"switch.vvb": resolver.resolve("switch.vvb")})
+
+        app.turn_on.assert_not_called()
+
+    def test_planleggeren_faar_den_paa_naar_nektet_slippes(self, oppsett):
+        load, resolver, writer, app = oppsett
+        now = datetime(2026, 3, 22, 2, 30, tzinfo=TZ)
+
+        load.submit(now, resolver)
+        resolver.request("effektvakt", "switch.vvb", False, binding=True)
+        writer.apply({"switch.vvb": resolver.resolve("switch.vvb")})
+
+        resolver.release("effektvakt", "switch.vvb")
+        writer.apply({"switch.vvb": resolver.resolve("switch.vvb")})
+        app.turn_on.assert_called_once_with("switch.vvb")
+
+    def test_forklaringen_navngir_begge(self, oppsett):
+        load, resolver, _, _ = oppsett
+        now = datetime(2026, 3, 22, 2, 30, tzinfo=TZ)
+
+        load.submit(now, resolver)
+        resolver.request(
+            "effektvakt", "switch.vvb", False, binding=True, reason="prognose over grense"
+        )
+        tekst = resolver.resolve("switch.vvb").explanation
+        assert "nektet av effektvakt" in tekst
+        assert "planlagt intervall" in tekst
+
+
+class TestAutoCalc:
+    def test_percent_based(self, mock_app, mock_price_engine):
+        state_map = {
+            "input_number.lader_maal_soc": "80",
+            "input_number.lader_navaerende_soc": "30",
+            "input_number.lader_timer_behov": "0",
+            "input_number.lader_deadline": "7",
+            "input_boolean.spotpris_lader_aktiv": "on",
+            "switch.ladet": "off",
+        }
+        mock_app.get_state = MagicMock(side_effect=lambda e, **kw: state_map.get(e, "unknown"))
+
+        config = {
+            "name": "Lader",
+            "switch": "switch.ladet",
+            "hours_needed_entity": "input_number.lader_timer_behov",
+            "deadline_entity": "input_number.lader_deadline",
+            "enabled_entity": "input_boolean.spotpris_lader_aktiv",
+            "auto_calc": {
+                "target_entity": "input_number.lader_maal_soc",
+                "current_entity": "input_number.lader_navaerende_soc",
+                "power_kw": 3.6,
+                "capacity": 64,
+                "unit_type": "percent",
+            },
+        }
+
+        load = ScheduledLoad(mock_app, mock_price_engine, config)
+        # (80-30)/100 * 64 = 32 kWh, 32/3.6 = 8.89h → ceil to 9.0 (quarter)
+        assert load.hours_needed == 9.0
+
+    def test_absolute_based(self, mock_app, mock_price_engine):
+        state_map = {
+            "input_number.vvb_maal_temp": "65",
+            "sensor.vvb_temperatur": "40",
+            "input_number.vvb_timer_behov": "0",
+            "input_number.vvb_deadline": "6",
+            "input_boolean.spotpris_vvb_aktiv": "on",
+            "switch.vvb": "off",
+        }
+        mock_app.get_state = MagicMock(side_effect=lambda e, **kw: state_map.get(e, "unknown"))
+
+        config = {
+            "name": "VVB",
+            "switch": "switch.vvb",
+            "hours_needed_entity": "input_number.vvb_timer_behov",
+            "deadline_entity": "input_number.vvb_deadline",
+            "enabled_entity": "input_boolean.spotpris_vvb_aktiv",
+            "auto_calc": {
+                "target_entity": "input_number.vvb_maal_temp",
+                "current_entity": "sensor.vvb_temperatur",
+                "power_kw": 2.0,
+                "kwh_per_unit": 0.15,
+                "unit_type": "absolute",
+            },
+        }
+
+        load = ScheduledLoad(mock_app, mock_price_engine, config)
+        # (65-40) * 0.15 = 3.75 kWh, 3.75/2.0 = 1.875h → ceil to 2.0
+        assert load.hours_needed == 2.0
+
+    def test_target_reached(self, mock_app, mock_price_engine):
+        state_map = {
+            "input_number.lader_maal_soc": "80",
+            "input_number.lader_navaerende_soc": "85",  # Already above target
+            "input_number.lader_timer_behov": "0",
+            "input_number.lader_deadline": "7",
+            "switch.ladet": "off",
+        }
+        mock_app.get_state = MagicMock(side_effect=lambda e, **kw: state_map.get(e, "unknown"))
+
+        config = {
+            "name": "Lader",
+            "switch": "switch.ladet",
+            "hours_needed_entity": "input_number.lader_timer_behov",
+            "deadline_entity": "input_number.lader_deadline",
+            "auto_calc": {
+                "target_entity": "input_number.lader_maal_soc",
+                "current_entity": "input_number.lader_navaerende_soc",
+                "power_kw": 3.6,
+                "capacity": 64,
+                "unit_type": "percent",
+            },
+        }
+
+        load = ScheduledLoad(mock_app, mock_price_engine, config)
+        assert load.hours_needed == 0.0

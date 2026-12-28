@@ -44,6 +44,8 @@ def _load(alias: str, filename: str) -> None:
 _load("effektvakt_resolver", "resolver.py")
 _load("effektvakt_metering", "metering.py")
 _load("effektvakt_candidacy", "candidacy.py")
+_load("effektvakt_price_engine", "price_engine.py")
+_load("effektvakt_load_schedule", "load_schedule.py")
 _load("effektvakt_load_resolver", "load_resolver.py")
 _load("effektvakt_load_writer", "load_writer.py")
 _load("effektvakt_writer", "writer.py")
