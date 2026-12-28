@@ -27,6 +27,8 @@ legges til — uten en config entry laster HA ingenting.
   `amshan` er det vanlige.
 - **En energisensor med `state_class: total_increasing`** for `import_history`.
   Enhver slik sensor har timesstatistikk i HA.
+- **En spotprissensor**, hvis du vil ha prisplanlegging. Valgfri — vakten alene
+  er en komplett installasjon.
 
 ## Oppsett
 
@@ -35,6 +37,9 @@ Energistyring. Velg effektsensoren fra måleren og hvilket effekttrinn du styrer
 mot. Legg deretter til én last per forbruker med **Legg til last**: prioritet
 (1 kuttes først), av/på, og valgfritt effektsensor og settpunkt-hjelper.
 Laster som deler prioritet kuttes sammen.
+
+Skal en bryterlast i tillegg legges i døgnets billigste timer, se
+[Prisplanlegging](#prisplanlegging).
 
 **`switch.energistyring` defaulter til av.** Vakten måler og varsler, men rører
 ingen last før du armerer den.
@@ -178,13 +183,86 @@ data:
 I motsetning til importen kan denne **senke** en verdi. Arbeidsflyten er:
 sensoren flagger døgnet, du slår opp timen i Elhub, og legger inn fasit.
 
+### Prisplanlegging
+
+En bryterlast som skal gå et visst antall timer før en frist, og som ikke bryr
+seg om *når*, kan legges i døgnets billigste intervaller. VVB, elbillader,
+varmekabler. Et rom kan ikke: det skal holde en temperatur, ikke rekke et
+antall timer.
+
+Planlegging er valgfritt i to ledd. Uten en spotprissensor finnes den ikke, og
+uten en frist på lasten er den bare en kuttkandidat for vakten — som før.
+
+**Oppsett:** velg spotprissensoren under Innstillinger. Det er Nordpool-sensoren
+som bærer attributtene `raw_today` og `raw_tomorrow`. Gi deretter lasten en
+frist og et timebehov under **Prisplanlegging** når du legger den til eller
+endrer den.
+
+| Felt | Hva det er |
+|---|---|
+| Frist | `input_number` med klokketimen lasten skal være ferdig til. 7 betyr 07. |
+| Timer som trengs | `input_number` med antall timer. Legges i de billigste intervallene før fristen. |
+| Pristak | `input_number`. Lasten står over dyrere intervaller, selv om den da ikke rekker fristen. 0 betyr intet tak. |
+| Av/på | `input_boolean`. Av betyr at planleggeren slipper lasten helt, og du styrer bryteren fritt. |
+
+Timebehovet er et tall du stiller, eller en hjelper noe annet skriver til.
+
+**Morgendagens priser kommer først ved 13-tiden.** Fram til da bruker
+planleggeren dagens kurve forskjøvet et døgn som stedfortreder. Døgnrytmen er
+den samme; det er nivået som flytter seg. En plan lagt før klokka 13 kan derfor
+endre seg når de ekte prisene kommer.
+
+**Oppløsningen er ikke antatt noe sted.** Kilden kan levere timer eller
+kvarter; planleggeren regner i intervaller og deler på varigheten deres.
+Nordpools overgang til kvarter krevde ingen endring.
+
+#### Hvem vinner
+
+Planleggeren og effektvakta rører de samme bryterne, og de vil ofte motsatt
+ting: planleggeren vil ha VVB på i den billige timen, vakten vil ha den av for
+å berge effekttrinnet.
+
+De skriver ikke selv. Begge melder inn til `load_resolver.py`, og **nektet
+vinner alltid** — også over et bindende ønske om på. Regelen er med vilje ikke
+symmetrisk: en last som står på når den ikke skulle, kan løfte timesforbruket
+over nettleias trinn og koste en hel måned. En last som står av når den gjerne
+skulle vært på, koster forsinket oppvarming. De to feilene er ikke like mye
+verdt.
+
+Melder ingen noe, rører ingen lasten. Da styrer eieren fritt.
+
+**Et system utenfor dette laget kan ikke megles med.** Styrer du den samme
+bryteren fra Node-RED eller en automasjon som kaller `switch.turn_on` direkte,
+er du tilbake til to skrivere på én bryter. Koble fra det andre før du slår på
+planlegging for lasten.
+
+#### Planen
+
+`sensor.energistyring_plan` viser hvor mange laster planen vil ha i gang nå, og
+per last hva planen ville, hva svaret ble, og hvorfor:
+
+| Attributt | |
+|---|---|
+| `planned_now` | hva planen ville |
+| `desired_now` | hva svaret ble etter at alle lag meldte seg |
+| `explanation` | hvorfor, med lagene navngitt |
+| `overruled` | lastene der de to er uenige |
+| `next_start` | når neste vindu begynner |
+| `windows` | planen som sammenhengende vinduer, ikke løse intervaller |
+
+De to første er ikke det samme, og det er grunnen til at sensoren finnes. Ser
+du bare at lasten står av, ser det ut som planleggeren ikke virker — mens den
+i virkeligheten ble overstyrt av vakten, som gjorde jobben sin.
+
 ### Resolveren
 
 `resolver.py` gir **én skriver per klimaentitet**. I stedet for at hvert
 system skriver rett til termostaten, melder de inn *ønsker*, og resolveren
-regner ut ett svar som `writer.py` setter. Energistyringa er foreløpig
-eneste lag; prisstyring kan meldes inn senere uten at lagene trenger å kjenne
-hverandre.
+regner ut ett svar som `writer.py` setter.
+
+`load_resolver.py` gjør det samme for bryterlastene, der lagene er
+effektvakta og prisplanleggeren. De to kjenner ikke hverandre; de melder
+hver sin vilje, og resolveren avgjør.
 
 To slags ønsker:
 
