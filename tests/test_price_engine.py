@@ -148,3 +148,61 @@ class TestPriceEngine:
         assert len(available) >= 2  # At least tonight's slots
         # With proxy: tonight 22,23 + tomorrow 0-6 = 9 slots
         assert len(available) == 9
+
+
+class TestKildeformer:
+    """Parseren skal tåle formene kildene faktisk leverer."""
+
+    def test_nordpool_gir_datetime_objekter(self, mock_app):
+        """Nordpool-integrasjonen legger ekte datetime i attributtene.
+
+        `fromisoformat()` kaster TypeError på dem. Før dette ble hele kurven
+        forkastet i stillhet, og ingen last ville noen gang startet.
+        """
+        tz = timezone(timedelta(hours=1))
+        raw = [
+            {
+                "start": datetime(2026, 12, 28, h, 0, tzinfo=tz),
+                "end": datetime(2026, 12, 28, h + 1, 0, tzinfo=tz),
+                "value": 1.0 + h,
+            }
+            for h in range(3)
+        ]
+        mock_app.get_state = MagicMock(return_value=raw)
+        slots = PriceEngine(mock_app, "sensor.pris").get_today_slots()
+        assert len(slots) == 3
+        assert slots[0].price == 1.0
+        assert slots[0].duration_minutes == 60
+
+    def test_kilde_uten_slutt_laaner_av_neste(self, mock_app):
+        """Strømpris-API-er oppgir bare start; neste post sier hvor det slutter."""
+        raw = [
+            {"start": "2026-12-28T00:00:00+01:00", "value": 1.5015},
+            {"start": "2026-12-28T01:00:00+01:00", "value": 1.3235},
+            {"start": "2026-12-28T02:00:00+01:00", "value": 1.3405},
+        ]
+        mock_app.get_state = MagicMock(return_value=raw)
+        slots = PriceEngine(mock_app, "sensor.pris").get_today_slots()
+        assert len(slots) == 3
+        assert all(s.duration_minutes == 60 for s in slots), (
+            "siste post skal låne lengden fra forrige, ikke anta en time"
+        )
+        assert slots[-1].price == 1.3405
+
+    def test_kvarter_uten_slutt_blir_ikke_til_timer(self, mock_app):
+        """Den lånte lengden må følge kilden, ikke en antatt time."""
+        raw = [
+            {"start": "2026-12-28T00:00:00+01:00", "value": 1.0},
+            {"start": "2026-12-28T00:15:00+01:00", "value": 1.1},
+            {"start": "2026-12-28T00:30:00+01:00", "value": 1.2},
+        ]
+        mock_app.get_state = MagicMock(return_value=raw)
+        slots = PriceEngine(mock_app, "sensor.pris").get_today_slots()
+        assert [s.duration_minutes for s in slots] == [15, 15, 15]
+
+    def test_ukjent_form_varsler_i_stedet_for_aa_tie(self, mock_app, caplog):
+        """En kurve som ikke kan leses må si fra — ellers starter ingen last."""
+        mock_app.get_state = MagicMock(return_value=[{"tid": "00", "pris": 1.0}])
+        slots = PriceEngine(mock_app, "sensor.pris").get_today_slots()
+        assert slots == []
+        assert "Ingen prisintervaller" in caplog.text

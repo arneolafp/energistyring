@@ -18,13 +18,56 @@ merker det.
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
 
+_LOGGER = logging.getLogger(__name__)
+
 # Prisen vi later som om det er når kilden ikke svarer. Høy med vilje: et
 # ukjent tall skal aldri se ut som et røverkjøp og starte en last.
 UNKNOWN_PRICE = 999.0
+
+
+def _implied_end(raw: list[dict], i: int, start: datetime) -> datetime | None:
+    """Sluttidspunktet for en kilde som bare oppgir start.
+
+    Nordpool oppgir både start og slutt. Andre kilder — strømpris-API-er,
+    et MQTT-topic — oppgir bare start, og lar neste post si hvor denne
+    slutter. Uten dette ble hele slike kurver forkastet i stillhet.
+
+    Siste post har ingen neste, og låner da lengden fra forrige. Det er
+    bedre enn å anta en time: kilden kan levere kvarter.
+    """
+    for j in range(i + 1, len(raw)):
+        nxt = _as_datetime(raw[j].get("start"))
+        if nxt is not None and nxt > start:
+            return nxt
+    for j in range(i - 1, -1, -1):
+        prev = _as_datetime(raw[j].get("start"))
+        if prev is not None and prev < start:
+            return start + (start - prev)
+    return None
+
+
+def _as_datetime(value: Any) -> datetime | None:
+    """Tidspunktet, enten kilden gir en streng eller et ferdig datetime.
+
+    Nordpool-integrasjonen legger **ekte datetime-objekter** i attributtene
+    sine. `datetime.fromisoformat()` kaster TypeError på dem, og med et
+    `except` rundt hele posten ble hele kurven forkastet i stillhet — 96 av
+    96 poster — så ingen last ville noen gang startet. En annen kilde, som et
+    MQTT-topic, leverer ISO-strenger. Begge skal virke.
+    """
+    if isinstance(value, datetime):
+        return value
+    if isinstance(value, str):
+        try:
+            return datetime.fromisoformat(value)
+        except ValueError:
+            return None
+    return None
 
 
 @dataclass(frozen=True, order=True)
@@ -73,17 +116,33 @@ class PriceEngine:
         og planleggeren takler hull fordi den regner på det den har.
         """
         slots: list[PriceSlot] = []
-        for entry in raw:
+        for i, entry in enumerate(raw):
+            start = _as_datetime(entry.get("start"))
+            if start is None:
+                continue
+            end = _as_datetime(entry.get("end")) or _implied_end(raw, i, start)
+            if end is None or end <= start:
+                continue
             try:
-                start = datetime.fromisoformat(entry["start"])
-                end = datetime.fromisoformat(entry["end"])
                 price = float(entry["value"])
-                if day_offset:
-                    start += timedelta(days=day_offset)
-                    end += timedelta(days=day_offset)
-                slots.append(PriceSlot(price=price, start=start, end=end))
             except (KeyError, ValueError, TypeError):
                 continue
+            if day_offset:
+                start += timedelta(days=day_offset)
+                end += timedelta(days=day_offset)
+            slots.append(PriceSlot(price=price, start=start, end=end))
+
+        # Én tapt post er et hull planleggeren takler. *Alle* postene tapt er
+        # noe annet: da er formen en annen enn vi tror, og stillhet ville
+        # betydd at ingen last noen gang startet, uten et ord om hvorfor.
+        if raw and not slots:
+            _LOGGER.warning(
+                "Ingen prisintervaller kunne leses av %s — %d poster forkastet. "
+                "Første post: %s",
+                self._entity,
+                len(raw),
+                raw[0],
+            )
         return slots
 
     def get_today_slots(self) -> list[PriceSlot]:
