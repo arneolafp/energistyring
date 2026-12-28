@@ -1,4 +1,4 @@
-# Effektvakt
+# Energistyring
 
 Egendefinert Home Assistant-integrasjon som styrer forbruket mot et
 effekttrinn i nettleia. Den måler, regner ut hvor grensen faktisk ligger, og
@@ -14,7 +14,7 @@ python -m pytest
 ## Installasjon
 
 **Marketplace** → tre prikker → **Custom repositories** → lim inn
-`https://github.com/arneolafp/effektvakt`, kategori **Integration** →
+`https://github.com/arneolafp/energistyring`, kategori **Integration** →
 installer → restart Home Assistant. På installasjoner som ennå har **HACS**
 i stedet for Marketplace er stegene de samme.
 
@@ -31,12 +31,12 @@ legges til — uten en config entry laster HA ingenting.
 ## Oppsett
 
 **Oppsett:** Innstillinger → Enheter og tjenester → Legg til integrasjon →
-Effektvakt. Velg effektsensoren fra måleren og hvilket effekttrinn du styrer
+Energistyring. Velg effektsensoren fra måleren og hvilket effekttrinn du styrer
 mot. Legg deretter til én last per forbruker med **Legg til last**: prioritet
 (1 kuttes først), av/på, og valgfritt effektsensor og settpunkt-hjelper.
 Laster som deler prioritet kuttes sammen.
 
-**`switch.effektvakt` defaulter til av.** Vakten måler og varsler, men rører
+**`switch.energistyring` defaulter til av.** Vakten måler og varsler, men rører
 ingen last før du armerer den.
 
 ### Hvordan den er satt sammen
@@ -64,7 +64,7 @@ attributtet `determined_by` hvilken som gjelder:
 | `gratissone` | tredje tellende døgn — under den endrer dagen ingenting |
 | `dagens topp` | dagen er allerede bokført; resten av døgnet er gratis opp dit |
 
-**Sikkerhetsmargin** (`number.effektvakt_sikkerhetsmargin`) er din preferanse:
+**Sikkerhetsmargin** (`number.energistyring_sikkerhetsmargin`) er din preferanse:
 hvor mye komfort du gir avkall på for å være trygg. Man kan ikke styre mot
 5,00 blank.
 
@@ -84,17 +84,17 @@ De målte overskytelsene ligger i attributtet `measured_overshoots`.
 
 ### Effektleddet
 
-`sensor.effektvakt_effektledd` viser snittet av de tre høyeste timene på **tre
+`sensor.energistyring_effektledd` viser snittet av de tre høyeste timene på **tre
 ulike døgn** i måneden. Det er dette nettleias effektledd prises ut fra — ikke
 den enkelte høyeste timen. Døgnregelen betyr at tre dyre timer samme kveld
 teller som én topp. Attributtene navngir de tellende døgnene med dato, time og
 kWh, så tallet kan kontrolleres mot fakturaen.
 
-Sensoren begynner tom. Tjenesten `effektvakt.import_history` fyller den fra
+Sensoren begynner tom. Tjenesten `energistyring.import_history` fyller den fra
 HA sin egen langtidsstatistikk:
 
 ```yaml
-action: effektvakt.import_history
+action: energistyring.import_history
 data:
   energy_entity: sensor.cumulative_hourly_active_import_energy_q1_q4
 ```
@@ -123,7 +123,7 @@ Da blir arbeidsdelingen ren: HAN-porten driver sanntidsstyringen, nettselskapet
 leverer grunnlaget. Bytt kilde slik:
 
 ```yaml
-action: effektvakt.import_history
+action: energistyring.import_history
 data:
   energy_entity: sensor.<elvia-forbrukssensor>
   hour_offset: 0      # Elvia bokfører på riktig time
@@ -146,12 +146,12 @@ riktig. Delvise døgn tas inn forsiktig og kan bare heve.
 Kjør derfor importen **daglig**, ikke én gang:
 
 ```yaml
-alias: Effektvakt - hent gårsdagen fra Elvia
+alias: Energistyring - hent gårsdagen fra Elvia
 triggers:
   - trigger: time
     at: "06:00:00"
 actions:
-  - action: effektvakt.import_history
+  - action: energistyring.import_history
     data:
       energy_entity: sensor.<elvia-forbrukssensor>
       hour_offset: 0
@@ -168,7 +168,7 @@ HAs egen statistikk kan ikke skrives om. Men grunnlaget kan rettes med
 nettselskapets tall, som er fasit:
 
 ```yaml
-action: effektvakt.set_day_peak
+action: energistyring.set_day_peak
 data:
   date: "2026-09-11"
   kwh: 3.588
@@ -182,22 +182,22 @@ sensoren flagger døgnet, du slår opp timen i Elhub, og legger inn fasit.
 
 `resolver.py` gir **én skriver per klimaentitet**. I stedet for at hvert
 system skriver rett til termostaten, melder de inn *ønsker*, og resolveren
-regner ut ett svar som `writer.py` setter. Effektvakta er foreløpig
+regner ut ett svar som `writer.py` setter. Energistyringa er foreløpig
 eneste lag; prisstyring kan meldes inn senere uten at lagene trenger å kjenne
 hverandre.
 
 To slags ønsker:
 
 - **Vanlige** legges sammen.
-- **Bindende** er et tak, og summerer ikke. Effektvakta bruker dette: den ber
+- **Bindende** er et tak, og summerer ikke. Energistyringa bruker dette: den ber
   ikke om «to grader ned», den krever «ikke over base minus to». To tak gir
   det laveste, ikke summen, og et lag som vil ha varmere kan ikke oppheve det.
 
 Hvert rom kan gjøre rede for tallet sitt. Det ligger i attributtet `setpoint`
-på `sensor.effektvakt_status`:
+på `sensor.energistyring_status`:
 
 ```
-21 grunnlinje −3 (effektvakt, bindende) = 18
+21 grunnlinje −3 (energistyring, bindende) = 18
 ```
 
 `writer.py` holder rede på hvilke rom den har rørt, fordi overgangen tilbake

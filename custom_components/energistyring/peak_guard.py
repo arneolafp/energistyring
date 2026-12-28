@@ -18,7 +18,7 @@ the configured estimate is used. A measured value is remembered while the load
 runs, so the guard knows what restoring it would actually cost.
 
 The ladder can come from two places. When `ladder_entity` points at the
-effektvakt integration's sensor, the stages are read from its attributes on
+energistyring integration's sensor, the stages are read from its attributes on
 every tick, so edits made in the UI take effect without restarting AppDaemon.
 When that entity is missing or unavailable the stages configured in apps.yaml
 are used unchanged — so the guard keeps working if the integration is not
@@ -121,7 +121,7 @@ class PeakGuard:
         self._energy_entity: str = config["hour_energy_entity"]
         self._limit_entity: str = config["limit_entity"]
         self._enabled_entity: str | None = config.get("enabled_entity")
-        self._status_entity: str = config.get("status_entity", "sensor.effektvakt_status")
+        self._status_entity: str = config.get("status_entity", "sensor.energistyring_status")
 
         # How far under the limit we must be before restoring, so a load is not
         # switched back on the moment the projection dips below the line.
@@ -439,7 +439,7 @@ class PeakGuard:
         self.stages = [self._build_stage(cfg) for cfg in raw]
         self._ladder_signature = signature
         log.info(
-            "Effektvakt: trapp hentet fra %s (%d trinn: %s)",
+            "Energistyring: trapp hentet fra %s (%d trinn: %s)",
             self._ladder_entity,
             len(self.stages),
             ", ".join(stage.name for stage in self.stages) or "ingen",
@@ -457,7 +457,7 @@ class PeakGuard:
 
         limit = self.limit_kwh
         if limit <= 0:
-            log.warning("Effektvakt: ingen gyldig grense fra %s", self._limit_entity)
+            log.warning("Energistyring: ingen gyldig grense fra %s", self._limit_entity)
             self._release_all()
             self._publish(now)
             return
@@ -497,7 +497,7 @@ class PeakGuard:
         # lengst slippes først.
         stage = min(expired, key=lambda s: s.shed_at)
         log.warning(
-            "Effektvakt: %s har stått av i %.0f s — slipper for frostens skyld",
+            "Energistyring: %s har stått av i %.0f s — slipper for frostens skyld",
             stage.name,
             (now - stage.shed_at).total_seconds(),
         )
@@ -533,7 +533,7 @@ class PeakGuard:
                 self._last_action = now
                 self.candidates.note_action(stage.name, now)
                 log.info(
-                    "Effektvakt: kuttet %s med «%s» (%.2f kW, prognose %.2f > "
+                    "Energistyring: kuttet %s med «%s» (%.2f kW, prognose %.2f > "
                     "grense %.2f kWh)",
                     stage.name,
                     candidacy.cut_action,
@@ -547,7 +547,7 @@ class PeakGuard:
         # vakten gikk ned hele trappa og oppdaget ett minutt av gangen at det
         # ikke var noe å hente. Nå sier den det med en gang, og sier hvorfor.
         log.warning(
-            "Effektvakt: prognose %.2f kWh over grense %.2f, men ingen styrbar "
+            "Energistyring: prognose %.2f kWh over grense %.2f, men ingen styrbar "
             "last. Bundet opp: %.2f kW. Avvist: %s",
             projected,
             limit,
@@ -594,7 +594,7 @@ class PeakGuard:
             self._last_action = now
             self.candidates.note_action(stage.name, now)
             log.info(
-                "Effektvakt: gjenopprettet %s (prognose %.2f + %.2f under grense %.2f kWh)",
+                "Energistyring: gjenopprettet %s (prognose %.2f + %.2f under grense %.2f kWh)",
                 stage.name,
                 projected,
                 cost,
@@ -610,7 +610,7 @@ class PeakGuard:
             if stage.kind == SWITCH:
                 for entity in stage.entities:
                     if self._app.get_state(entity) == "on":
-                        log.info("Effektvakt: holder %s av", entity)
+                        log.info("Energistyring: holder %s av", entity)
                         self._app.turn_off(entity)
             else:
                 # Ønsket meldes inn på nytt hvert tick, så en endret
@@ -682,7 +682,7 @@ class PeakGuard:
     def _release_all(self) -> None:
         for stage in self.stages:
             if stage.shed:
-                log.info("Effektvakt: deaktivert, slipper %s", stage.name)
+                log.info("Energistyring: deaktivert, slipper %s", stage.name)
                 self._restore(stage)
         self._last_action = None
 
@@ -788,7 +788,7 @@ class PeakGuard:
                 # nothing is shed.
                 state=str(len(shed_names)),
                 attributes={
-                    "friendly_name": "Effektvakt status",
+                    "friendly_name": "Energistyring status",
                     "icon": icon,
                     "shed": shed_names,
                     "projected_kwh": round(self.projected_kwh(now), 2),
@@ -829,7 +829,7 @@ class PeakGuard:
                 },
             )
         except Exception:  # noqa: BLE001 - reporting must never break control
-            log.debug("Effektvakt: kunne ikke publisere status", exc_info=True)
+            log.debug("Energistyring: kunne ikke publisere status", exc_info=True)
 
     def _candidacy_attrs(self, stage: ShedStage) -> dict:
         """Hvorfor dette trinnet er — eller ikke er — noe å hente på.

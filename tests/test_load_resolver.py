@@ -1,7 +1,7 @@
 """Tester for bryterlastenes resolver."""
 
 import pytest
-from effektvakt_load_resolver import LoadResolver
+from energistyring_load_resolver import LoadResolver
 
 VVB = "switch.vvb"
 LADER = "switch.lader"
@@ -28,7 +28,7 @@ class TestUendret:
     def test_uendret_er_ikke_det_samme_som_av(self, r):
         """Ingen ønsker betyr «ikke rør», ikke «slå av».
 
-        Writeren må kunne skille de to, ellers slår effektvakta av laster
+        Writeren må kunne skille de to, ellers slår energistyringa av laster
         ingen har bedt den om å røre.
         """
         fri = r.resolve(VVB)

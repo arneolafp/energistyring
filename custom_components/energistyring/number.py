@@ -8,7 +8,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 
-from .entity import EffektvaktEntity
+from .entity import EnergistyringEntity
 
 
 async def async_setup_entry(
@@ -17,7 +17,7 @@ async def async_setup_entry(
     async_add_entities([MarginNumber(entry.runtime_data)])
 
 
-class MarginNumber(EffektvaktEntity, NumberEntity, RestoreEntity):
+class MarginNumber(EnergistyringEntity, NumberEntity, RestoreEntity):
     """Hvor trygt du vil ha det.
 
     Dette er en preferanse, ikke en teknisk størrelse: hvor mye komfort du er
@@ -28,7 +28,7 @@ class MarginNumber(EffektvaktEntity, NumberEntity, RestoreEntity):
     og legger på i tillegg — du skal ikke behøve å gjette på det.
     """
 
-    _attr_name = "Effektvakt sikkerhetsmargin"
+    _attr_name = "Energistyring sikkerhetsmargin"
     _attr_icon = "mdi:arrow-collapse-down"
     _attr_native_unit_of_measurement = "kWh"
     _attr_native_min_value = 0.0

@@ -8,7 +8,7 @@ spart mens bare stua faktisk trakk effekt.
 from datetime import datetime, timedelta, timezone
 
 import pytest
-from effektvakt_candidacy import (
+from energistyring_candidacy import (
     ACTION_FLOOR,
     ACTION_OFF,
     ACTION_REDUCE,

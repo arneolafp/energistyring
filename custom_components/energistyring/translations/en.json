@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "title": "Effektvakt",
+        "title": "Energistyring",
         "description": "Sets up the shedding ladder. Add one load per consumer afterwards.",
         "data": {
           "power_source": "Power sensor from the meter (W)",
@@ -19,7 +19,7 @@
       }
     },
     "abort": {
-      "already_configured": "Effektvakt is already set up."
+      "already_configured": "Energistyring is already set up."
     }
   },
   "config_subentries": {

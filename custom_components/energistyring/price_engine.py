@@ -1,7 +1,7 @@
 """Prisene, som intervaller det går an å planlegge mot.
 
 Leser spotprisene av en entitet og gjør dem om til `PriceSlot`-er med start,
-slutt og pris. Resten av effektvakta forholder seg til intervaller, ikke til
+slutt og pris. Resten av energistyringa forholder seg til intervaller, ikke til
 attributtnavn.
 
 **Oppløsningen er ikke antatt noe sted.** Hvert intervall kjenner sin egen

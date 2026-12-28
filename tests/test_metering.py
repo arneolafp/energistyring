@@ -3,7 +3,7 @@
 from datetime import datetime, timedelta, timezone
 
 import pytest
-from effektvakt_metering import (
+from energistyring_metering import (
     STEP_5,
     DayPeak,
     MonthlyPeaks,
@@ -481,10 +481,10 @@ class TestInternalImports:
     """
 
     PURE = {
-        "metering": "effektvakt_metering",
-        "resolver": "effektvakt_resolver",
-        "writer": "effektvakt_writer",
-        "peak_guard": "effektvakt_peak_guard",
+        "metering": "energistyring_metering",
+        "resolver": "energistyring_resolver",
+        "writer": "energistyring_writer",
+        "peak_guard": "energistyring_peak_guard",
     }
 
     def _wanted(self):
@@ -492,7 +492,7 @@ class TestInternalImports:
         from pathlib import Path
 
         pkg = (
-            Path(__file__).resolve().parents[1] / "custom_components" / "effektvakt"
+            Path(__file__).resolve().parents[1] / "custom_components" / "energistyring"
         )
         found: list[tuple[str, str, str]] = []
         for path in sorted(pkg.glob("*.py")):

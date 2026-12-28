@@ -5,10 +5,10 @@ from unittest.mock import MagicMock, call
 
 import pytest
 
-from effektvakt_load_resolver import LoadResolver
-from effektvakt_load_schedule import LAYER, ScheduledLoad
-from effektvakt_load_writer import LoadWriter
-from effektvakt_price_engine import PriceEngine, PriceSlot
+from energistyring_load_resolver import LoadResolver
+from energistyring_load_schedule import LAYER, ScheduledLoad
+from energistyring_load_writer import LoadWriter
+from energistyring_price_engine import PriceEngine, PriceSlot
 
 TZ = timezone(timedelta(hours=1))
 
@@ -208,7 +208,7 @@ class TestManagedLoad:
         assert resolver.resolve("switch.vvb").untouched
 
 
-class TestSammenMedEffektvakta:
+class TestSammenMedEnergistyringa:
     """Planleggeren vil ha lasten på; vakten krever den av.
 
     Dette er konflikten porteringen fantes for å løse. Før gikk begge rett

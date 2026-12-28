@@ -10,7 +10,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .entity import EffektvaktEntity
+from .entity import EnergistyringEntity
 
 
 async def async_setup_entry(
@@ -19,7 +19,7 @@ async def async_setup_entry(
     async_add_entities([WarningBinarySensor(entry.runtime_data)])
 
 
-class WarningBinarySensor(EffektvaktEntity, BinarySensorEntity):
+class WarningBinarySensor(EnergistyringEntity, BinarySensorEntity):
     """På når prognosen ligger over grensen.
 
     Varsler uavhengig av om vakten er armert, så den også er nyttig når du

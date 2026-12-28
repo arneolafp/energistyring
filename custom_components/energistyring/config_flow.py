@@ -1,4 +1,4 @@
-"""Config flow for Effektvakt.
+"""Config flow for Energistyring.
 
 Two things are configured here: the settings (which power sensor to measure,
 which tariff step to steer at, how fast to regulate), and the shedding ladder
@@ -218,7 +218,7 @@ def _title_for(hass, data: dict[str, Any]) -> str:
     return f"{int(data.get(CONF_PRIORITY, DEFAULT_PRIORITY)):02d} · {name}"
 
 
-class EffektvaktConfigFlow(ConfigFlow, domain=DOMAIN):
+class EnergistyringConfigFlow(ConfigFlow, domain=DOMAIN):
     """Only one entry — the ladder lives in its subentries."""
 
     VERSION = 1
@@ -228,12 +228,12 @@ class EffektvaktConfigFlow(ConfigFlow, domain=DOMAIN):
         self._abort_if_unique_id_configured()
         if user_input is None:
             return self.async_show_form(step_id="user", data_schema=_settings_schema())
-        return self.async_create_entry(title="Effektvakt", data={}, options=user_input)
+        return self.async_create_entry(title="Energistyring", data={}, options=user_input)
 
     @staticmethod
     @callback
     def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:
-        return EffektvaktOptionsFlow()
+        return EnergistyringOptionsFlow()
 
     @classmethod
     @callback
@@ -243,7 +243,7 @@ class EffektvaktConfigFlow(ConfigFlow, domain=DOMAIN):
         return {SUBENTRY_LOAD: LoadSubentryFlowHandler}
 
 
-class EffektvaktOptionsFlow(OptionsFlow):
+class EnergistyringOptionsFlow(OptionsFlow):
     """Endre måler, trinn og reguleringsparametre i ettertid."""
 
     async def async_step_init(

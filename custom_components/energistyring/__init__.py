@@ -1,4 +1,4 @@
-"""Effektvakt — holder timesforbruket under nettleiens effekttrinn.
+"""Energistyring — holder timesforbruket under nettleiens effekttrinn.
 
 Nettleien har en effektkomponent som beregnes ut fra de høyeste timesforbrukene
 (kWh/h) i måneden. Går én eneste time over trinnet, betaler du for hele måneden
@@ -23,7 +23,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
-from .coordinator import EffektvaktCoordinator
+from .coordinator import EnergistyringCoordinator
 from .history_import import async_import_month
 
 PLATFORMS: list[Platform] = [
@@ -34,7 +34,7 @@ PLATFORMS: list[Platform] = [
     Platform.NUMBER,
 ]
 
-type EffektvaktConfigEntry = ConfigEntry[EffektvaktCoordinator]
+type EnergistyringConfigEntry = ConfigEntry[EnergistyringCoordinator]
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -69,8 +69,8 @@ IMPORT_SCHEMA = vol.Schema(
 )
 
 
-async def async_setup_entry(hass: HomeAssistant, entry: EffektvaktConfigEntry) -> bool:
-    coordinator = EffektvaktCoordinator(hass, entry)
+async def async_setup_entry(hass: HomeAssistant, entry: EnergistyringConfigEntry) -> bool:
+    coordinator = EnergistyringCoordinator(hass, entry)
     entry.runtime_data = coordinator
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -116,7 +116,7 @@ def _async_register_services(hass: HomeAssistant) -> None:
             taken += coordinator.tariff_peaks.absorb(partial)
             coordinator.refresh()
             _LOGGER.info(
-                "Effektvakt: hentet %d av %d døgn fra %s",
+                "Energistyring: hentet %d av %d døgn fra %s",
                 taken,
                 len(peaks),
                 call.data[CONF_ENERGY_ENTITY],
@@ -136,7 +136,7 @@ def _async_register_services(hass: HomeAssistant) -> None:
                 continue
             coordinator.tariff_peaks.set_day(day, peak)
             coordinator.refresh()
-            _LOGGER.info("Effektvakt: %s satt til %.3f kWh", day, peak.kwh)
+            _LOGGER.info("Energistyring: %s satt til %.3f kWh", day, peak.kwh)
 
     hass.services.async_register(
         DOMAIN, SERVICE_IMPORT_HISTORY, _import_history, schema=IMPORT_SCHEMA
@@ -146,9 +146,9 @@ def _async_register_services(hass: HomeAssistant) -> None:
     )
 
 
-async def async_unload_entry(hass: HomeAssistant, entry: EffektvaktConfigEntry) -> bool:
+async def async_unload_entry(hass: HomeAssistant, entry: EnergistyringConfigEntry) -> bool:
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
 
-async def _async_reload(hass: HomeAssistant, entry: EffektvaktConfigEntry) -> None:
+async def _async_reload(hass: HomeAssistant, entry: EnergistyringConfigEntry) -> None:
     await hass.config_entries.async_reload(entry.entry_id)

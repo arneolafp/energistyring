@@ -1,12 +1,12 @@
-"""Tests for PeakGuard (effektvakt)."""
+"""Tests for PeakGuard (energistyring)."""
 
 from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from effektvakt_peak_guard import PeakGuard
-from effektvakt_resolver import SetpointResolver
-from effektvakt_writer import SetpointWriter
+from energistyring_peak_guard import PeakGuard
+from energistyring_resolver import SetpointResolver
+from energistyring_writer import SetpointWriter
 
 TZ = timezone(timedelta(hours=2))
 
@@ -51,8 +51,8 @@ class FakeApp:
 @pytest.fixture
 def states():
     return {
-        "input_boolean.effektvakt_aktiv": "on",
-        "sensor.effektvakt_grense": "4.5",
+        "input_boolean.energistyring_aktiv": "on",
+        "sensor.energistyring_grense": "4.5",
         "sensor.effekt_denne_timen": "0.0",
         "sensor.active_power_import_q1_q4": "2000",
         "switch.ladet": "on",
@@ -60,7 +60,7 @@ def states():
         "sensor.ladet_power": "1400",
         "climate.vk_stue": "heat",
         "input_number.stue_sp": "21",
-        "input_number.effektvakt_reduksjon": "3",
+        "input_number.energistyring_reduksjon": "3",
     }
 
 
@@ -74,8 +74,8 @@ def config():
     return {
         "power_entity": "sensor.active_power_import_q1_q4",
         "hour_energy_entity": "sensor.effekt_denne_timen",
-        "limit_entity": "sensor.effektvakt_grense",
-        "enabled_entity": "input_boolean.effektvakt_aktiv",
+        "limit_entity": "sensor.energistyring_grense",
+        "enabled_entity": "input_boolean.energistyring_aktiv",
         "restore_margin_kwh": 0.3,
         "min_shed_seconds": 300,
         "settle_seconds": 60,
@@ -93,7 +93,7 @@ def config():
                 "type": "climate",
                 "entities": ["climate.vk_stue"],
                 "power_kw": 1.5,
-                "reduce_degrees": "input_number.effektvakt_reduksjon",
+                "reduce_degrees": "input_number.energistyring_reduksjon",
                 "min_temp": 10,
                 "setpoints": {"climate.vk_stue": "input_number.stue_sp"},
             },
@@ -178,7 +178,7 @@ class TestShedding:
         states["switch.ladet"] = "off"
         states["switch.vvb"] = "off"
         states["input_number.stue_sp"] = "11"
-        states["input_number.effektvakt_reduksjon"] = "5"
+        states["input_number.energistyring_reduksjon"] = "5"
         attributes[("climate.vk_stue", "temperature")] = 11.0
         g, app = guard(states, attributes, config)
         states["sensor.active_power_import_q1_q4"] = "9000"
@@ -297,14 +297,14 @@ class TestDisabled:
         g.update(now)
         assert g.is_shed("switch.ladet")
 
-        states["input_boolean.effektvakt_aktiv"] = "off"
+        states["input_boolean.energistyring_aktiv"] = "off"
         g.update(now + timedelta(seconds=30))
 
         assert ("turn_on", "switch.ladet") in app.calls
         assert not g.is_shed("switch.ladet")
 
     def test_no_limit_sensor_means_no_control(self, states, attributes, config):
-        states["sensor.effektvakt_grense"] = "unknown"
+        states["sensor.energistyring_grense"] = "unknown"
         g, app = guard(states, attributes, config)
         states["sensor.active_power_import_q1_q4"] = "9000"
         g.update(datetime(2026, 1, 5, 18, 0, tzinfo=TZ))
@@ -321,7 +321,7 @@ class TestPublish:
         g.update(datetime(2026, 1, 5, 18, 0, tzinfo=TZ))
 
         entity, kwargs = app.published[-1]
-        assert entity == "sensor.effektvakt_status"
+        assert entity == "sensor.energistyring_status"
         assert kwargs["state"] == "0"
         assert isinstance(kwargs["state"], str)
         assert kwargs["state"], "falsy state would be dropped and HA answers 400"
@@ -349,7 +349,7 @@ class TestPublish:
         assert attrs["minutes_remaining"] == 40
 
 
-LADDER = "sensor.effektvakt_trapp"
+LADDER = "sensor.energistyring_trapp"
 
 
 def ladder_config(config):
@@ -478,7 +478,7 @@ class TestResolverIntegration:
         g.update(now)
         assert g.resolver.holds("effektvakt", "climate.vk_stue")
 
-        states["input_boolean.effektvakt_aktiv"] = "off"
+        states["input_boolean.energistyring_aktiv"] = "off"
         g.update(now + timedelta(seconds=30))
         assert not g.resolver.holds("effektvakt", "climate.vk_stue")
 
@@ -890,10 +890,10 @@ class TestExternalRegulator:
         UI-et.
         """
         self._rigged(states, attributes, config)
-        config["ladder_entity"] = "sensor.effektvakt_trapp"
+        config["ladder_entity"] = "sensor.energistyring_trapp"
         g, app = guard(states, attributes, config)
         app.set_ladder(
-            "sensor.effektvakt_trapp",
+            "sensor.energistyring_trapp",
             [
                 {
                     "name": "VK bad",

@@ -1,6 +1,6 @@
-"""Konstanter for Effektvakt."""
+"""Konstanter for Energistyring."""
 
-DOMAIN = "effektvakt"
+DOMAIN = "energistyring"
 
 SUBENTRY_LOAD = "load"
 

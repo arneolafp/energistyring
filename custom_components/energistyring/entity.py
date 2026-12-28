@@ -5,10 +5,10 @@ from __future__ import annotations
 from homeassistant.helpers.entity import Entity
 
 from .const import DOMAIN
-from .coordinator import EffektvaktCoordinator
+from .coordinator import EnergistyringCoordinator
 
 
-class EffektvaktEntity(Entity):
+class EnergistyringEntity(Entity):
     """Subscribes to the coordinator and tells the guard which id it got."""
 
     _attr_has_entity_name = False
@@ -17,7 +17,7 @@ class EffektvaktEntity(Entity):
     # Which input of the guard this entity feeds, if any.
     guard_role: str | None = None
 
-    def __init__(self, coordinator: EffektvaktCoordinator, key: str) -> None:
+    def __init__(self, coordinator: EnergistyringCoordinator, key: str) -> None:
         self.coordinator = coordinator
         self._attr_unique_id = f"{DOMAIN}_{key}"
 

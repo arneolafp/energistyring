@@ -1,8 +1,8 @@
 """Tester for den ene som slår bryterlastene av og på."""
 
 import pytest
-from effektvakt_load_resolver import LoadResolver
-from effektvakt_load_writer import LoadWriter
+from energistyring_load_resolver import LoadResolver
+from energistyring_load_writer import LoadWriter
 
 VVB = "switch.vvb"
 LADER = "switch.lader"

@@ -87,7 +87,7 @@ async def async_import_month(
     rows = stats.get(statistic_id) or []
     if not rows:
         _LOGGER.warning(
-            "Effektvakt: ingen timesstatistikk for %s i perioden %s–%s",
+            "Energistyring: ingen timesstatistikk for %s i perioden %s–%s",
             statistic_id,
             start.isoformat(),
             end.isoformat(),

@@ -13,7 +13,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 
-from .entity import EffektvaktEntity
+from .entity import EnergistyringEntity
 from .metering import STEP_5, STEP_10, STEP_AUTO
 
 LABELS = {
@@ -30,10 +30,10 @@ async def async_setup_entry(
     async_add_entities([StepSelect(entry.runtime_data)])
 
 
-class StepSelect(EffektvaktEntity, SelectEntity, RestoreEntity):
+class StepSelect(EnergistyringEntity, SelectEntity, RestoreEntity):
     """Hvilket effekttrinn vakten styrer mot."""
 
-    _attr_name = "Effektvakt trinn"
+    _attr_name = "Energistyring trinn"
     _attr_icon = "mdi:stairs"
     _attr_options = list(LABELS.values())
 

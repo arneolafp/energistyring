@@ -67,7 +67,7 @@ class HomeAssistantAdapter:
         """AppDaemon spells services 'domain/service'; HA wants them split."""
         domain, _, name = service.partition("/")
         if not name:
-            _LOGGER.error("Effektvakt: ugyldig tjenestekall %s", service)
+            _LOGGER.error("Energistyring: ugyldig tjenestekall %s", service)
             return
         self._fire(domain, name, dict(data))
 

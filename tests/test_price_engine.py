@@ -5,7 +5,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from effektvakt_price_engine import PriceEngine, PriceSlot
+from energistyring_price_engine import PriceEngine, PriceSlot
 
 TZ = timezone(timedelta(hours=1))  # CET
 

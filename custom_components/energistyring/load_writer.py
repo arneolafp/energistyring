@@ -2,7 +2,7 @@
 
 Motstykket til `writer.py`, som eier klimaentitetene. Lagene melder ønsker til
 `LoadResolver`, resolveren regner ut svaret, og denne setter det. Ingen andre i
-effektvakta kaller `turn_on` eller `turn_off` på en styrt last.
+energistyringa kaller `turn_on` eller `turn_off` på en styrt last.
 
 To ting holdes rede på, og begge fordi de krever en skriving ingen ba om
 direkte:
@@ -14,7 +14,7 @@ feilen som et scene-snapshot som fanget en midlertidig verdi som normalen.
 **Hva vi aldri rørte.** En last ingen lag har et ønske om, lar vi være. Det er
 forskjellen på «ingen vil ha den på» og «noen krever den av», og den
 forskjellen er hele grunnen til at `untouched` finnes: står lasten på fordi et
-menneske slo den på, skal ikke effektvakta slå den av bare fordi den ikke
+menneske slo den på, skal ikke energistyringa slå den av bare fordi den ikke
 selv hadde noen mening.
 """
 
@@ -64,7 +64,7 @@ class LoadWriter:
 
             if self._set(entity, resolution.desired):
                 writes += 1
-                log.info("Effektvakt: %s → %s", entity, resolution.explanation)
+                log.info("Energistyring: %s → %s", entity, resolution.explanation)
             self._held.add(entity)
         return writes
 
@@ -80,11 +80,11 @@ class LoadWriter:
 
         writes = 0
         if entity in self._switched_on:
-            log.info("Effektvakt: slipper %s og slår den av igjen", entity)
+            log.info("Energistyring: slipper %s og slår den av igjen", entity)
             if self._set(entity, False):
                 writes += 1
         else:
-            log.info("Effektvakt: slipper %s som den står", entity)
+            log.info("Energistyring: slipper %s som den står", entity)
 
         self._held.discard(entity)
         return writes

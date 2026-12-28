@@ -1,8 +1,8 @@
 """Tests for the only thing that writes climate setpoints."""
 
 import pytest
-from effektvakt_resolver import Resolution, SetpointResolver
-from effektvakt_writer import SetpointWriter
+from energistyring_resolver import Resolution, SetpointResolver
+from energistyring_writer import SetpointWriter
 
 
 class FakeApp:
@@ -240,7 +240,7 @@ class TestHvacModeHolds:
 
 def test_mode_off_constant_matches_the_resolver():
     """Verdien er protokoll mellom to moduler. Den skal ikke drive fra hverandre."""
-    import effektvakt_resolver
-    import effektvakt_writer
+    import energistyring_resolver
+    import energistyring_writer
 
-    assert effektvakt_writer.MODE_OFF == effektvakt_resolver.MODE_OFF
+    assert energistyring_writer.MODE_OFF == energistyring_resolver.MODE_OFF

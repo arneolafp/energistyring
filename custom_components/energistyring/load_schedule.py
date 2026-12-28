@@ -172,7 +172,7 @@ class ScheduledLoad:
         self.schedule = available[:slots_needed]
 
         log.debug(
-            "Effektvakt: %s trenger %.2f t (%d intervaller) innen %s, fikk %d av %d",
+            "Energistyring: %s trenger %.2f t (%d intervaller) innen %s, fikk %d av %d",
             self.name,
             hours,
             slots_needed,
@@ -192,7 +192,7 @@ class ScheduledLoad:
         cap = self.max_price
         if cap > 0 and self._price_engine.current_price > cap:
             log.info(
-                "Effektvakt: %s står over, pris %.3f over tak %.3f",
+                "Energistyring: %s står over, pris %.3f over tak %.3f",
                 self.name,
                 self._price_engine.current_price,
                 cap,

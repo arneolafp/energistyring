@@ -1,4 +1,4 @@
-"""Genererer merkevareikonet til Effektvakt.
+"""Genererer merkevareikonet til Energistyring.
 
 Motivet: tre stigende søyler under en markert takstrek. Mellomrommet opp til
 streken er sikkerhetsmarginen - vakten holder forbruket under taket, med
@@ -83,7 +83,7 @@ def trim(img: Image.Image, pad_frac: float = 0.04) -> Image.Image:
 
 
 def main() -> None:
-    out = "custom_components/effektvakt/brand"
+    out = "custom_components/energistyring/brand"
     for name, palette in (("icon", LIGHT), ("dark_icon", DARK)):
         master = trim(render(palette))
         for size, suffix in ((512, "@2x"), (256, "")):

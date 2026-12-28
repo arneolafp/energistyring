@@ -1,11 +1,11 @@
 """Test bootstrap.
 
-Logikkmodulene i effektvakt er bevisst fri for Home Assistant-importer — de
+Logikkmodulene i energistyring er bevisst fri for Home Assistant-importer — de
 når omverdenen gjennom et lite adapter-objekt. Det er det som gjør dem
 testbare her uten en kjørende HA, og det som gjorde flyttingen ut av
 AppDaemon billig.
 
-De lastes ikke gjennom `custom_components.effektvakt`, fordi pakkens
+De lastes ikke gjennom `custom_components.energistyring`, fordi pakkens
 `__init__.py` importerer homeassistant, som ikke finnes på en
 utviklingsmaskin. Men de må kunne importere *hverandre* — `writer` trenger
 `resolver.MODE_OFF`, `peak_guard` trenger kandidatregisteret. Derfor
@@ -13,7 +13,7 @@ registreres et syntetisk pakkenavn med `__path__` satt til kildekatalogen:
 da løser relative importer seg mot det, og `__init__.py` røres aldri.
 
 Hver modul registreres under to navn — det pakkekvalifiserte, som relative
-importer bruker, og det flate `effektvakt_*`, som testene importerer fra.
+importer bruker, og det flate `energistyring_*`, som testene importerer fra.
 """
 
 import importlib.util
@@ -21,8 +21,8 @@ import sys
 import types
 from pathlib import Path
 
-_DIR = Path(__file__).resolve().parents[1] / "custom_components" / "effektvakt"
-_PKG = "effektvakt_pkg"
+_DIR = Path(__file__).resolve().parents[1] / "custom_components" / "energistyring"
+_PKG = "energistyring_pkg"
 
 _package = types.ModuleType(_PKG)
 _package.__path__ = [str(_DIR)]
@@ -41,12 +41,12 @@ def _load(alias: str, filename: str) -> None:
 
 
 # I avhengighetsrekkefølge, slik at relative importer finner ferdige moduler.
-_load("effektvakt_resolver", "resolver.py")
-_load("effektvakt_metering", "metering.py")
-_load("effektvakt_candidacy", "candidacy.py")
-_load("effektvakt_price_engine", "price_engine.py")
-_load("effektvakt_load_schedule", "load_schedule.py")
-_load("effektvakt_load_resolver", "load_resolver.py")
-_load("effektvakt_load_writer", "load_writer.py")
-_load("effektvakt_writer", "writer.py")
-_load("effektvakt_peak_guard", "peak_guard.py")
+_load("energistyring_resolver", "resolver.py")
+_load("energistyring_metering", "metering.py")
+_load("energistyring_candidacy", "candidacy.py")
+_load("energistyring_price_engine", "price_engine.py")
+_load("energistyring_load_schedule", "load_schedule.py")
+_load("energistyring_load_resolver", "load_resolver.py")
+_load("energistyring_load_writer", "load_writer.py")
+_load("energistyring_writer", "writer.py")
+_load("energistyring_peak_guard", "peak_guard.py")

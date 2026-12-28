@@ -53,7 +53,7 @@ _LOGGER = logging.getLogger(__name__)
 # still owns some of these names during migration.
 
 
-class EffektvaktCoordinator:
+class EnergistyringCoordinator:
     """One tick: read power, update meters, run the guard."""
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry) -> None:
@@ -175,7 +175,7 @@ class EffektvaktCoordinator:
             # Vakten har meldt inn eller sluppet ønsker. Nå settes resultatet.
             self.writer.apply(self.guard.resolve_targets())
         except Exception:  # noqa: BLE001 - a bad tick must not kill the timer
-            _LOGGER.exception("Effektvakt: feil i kontrolløkka")
+            _LOGGER.exception("Energistyring: feil i kontrolløkka")
 
     def _measure(self, now: datetime) -> None:
         self.limit, self.limit_reason = self._resolve_limit(now)

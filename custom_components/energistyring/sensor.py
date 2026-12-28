@@ -1,4 +1,4 @@
-"""Sensorene effektvakta måler, regner og rapporterer med."""
+"""Sensorene energistyringa måler, regner og rapporterer med."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 from homeassistant.util import dt as dt_util
 
-from .entity import EffektvaktEntity
+from .entity import EnergistyringEntity
 
 from .const import (
     CONF_ENABLED,
@@ -56,10 +56,10 @@ async def async_setup_entry(
     )
 
 
-class LadderSensor(EffektvaktEntity, SensorEntity):
+class LadderSensor(EnergistyringEntity, SensorEntity):
     """Én sensor som bærer hele trappa i attributtene sine."""
 
-    _attr_name = "Effektvakt trapp"
+    _attr_name = "Energistyring trapp"
     _attr_icon = "mdi:format-list-numbered"
     guard_role = "ladder"
 
@@ -180,10 +180,10 @@ class LadderSensor(EffektvaktEntity, SensorEntity):
         }
 
 
-class LimitSensor(EffektvaktEntity, SensorEntity):
+class LimitSensor(EnergistyringEntity, SensorEntity):
     """Grensen vakten styrer mot: valgt trinn minus sikkerhetsmargin."""
 
-    _attr_name = "Effektvakt grense"
+    _attr_name = "Energistyring grense"
     _attr_icon = "mdi:speedometer"
     _attr_native_unit_of_measurement = "kWh"
     guard_role = "limit"
@@ -206,10 +206,10 @@ class LimitSensor(EffektvaktEntity, SensorEntity):
         }
 
 
-class SmoothedPowerSensor(EffektvaktEntity, SensorEntity):
+class SmoothedPowerSensor(EnergistyringEntity, SensorEntity):
     """Glattet øyeblikkseffekt, så et kort rykk ikke leses som en trend."""
 
-    _attr_name = "Effektvakt glattet"
+    _attr_name = "Energistyring glattet"
     _attr_icon = "mdi:chart-bell-curve"
     _attr_native_unit_of_measurement = "W"
     _attr_device_class = SensorDeviceClass.POWER
@@ -228,10 +228,10 @@ class SmoothedPowerSensor(EffektvaktEntity, SensorEntity):
         return {"sample_count": self.coordinator.smoother.sample_count}
 
 
-class HourEnergySensor(EffektvaktEntity, SensorEntity, RestoreEntity):
+class HourEnergySensor(EnergistyringEntity, SensorEntity, RestoreEntity):
     """Forbruk hittil i inneværende klokketime."""
 
-    _attr_name = "Effektvakt denne timen"
+    _attr_name = "Energistyring denne timen"
     _attr_icon = "mdi:counter"
     _attr_native_unit_of_measurement = "kWh"
     _attr_device_class = SensorDeviceClass.ENERGY
@@ -263,10 +263,10 @@ class HourEnergySensor(EffektvaktEntity, SensorEntity, RestoreEntity):
         return self.coordinator.energy_this_hour
 
 
-class ProjectionSensor(EffektvaktEntity, SensorEntity):
+class ProjectionSensor(EnergistyringEntity, SensorEntity):
     """Hvor timen havner hvis forbruket fortsetter som nå."""
 
-    _attr_name = "Effektvakt prognose"
+    _attr_name = "Energistyring prognose"
     _attr_icon = "mdi:chart-timeline-variant"
     _attr_native_unit_of_measurement = "kWh"
 
@@ -282,10 +282,10 @@ class ProjectionSensor(EffektvaktEntity, SensorEntity):
         return {"minutes_remaining": round(self.coordinator.hours_remaining * 60)}
 
 
-class AvailableSensor(EffektvaktEntity, SensorEntity):
+class AvailableSensor(EnergistyringEntity, SensorEntity):
     """Hvor mye vi kan trekke resten av timen og fortsatt holde grensen."""
 
-    _attr_name = "Effektvakt tilgjengelig"
+    _attr_name = "Energistyring tilgjengelig"
     _attr_icon = "mdi:flash-outline"
     _attr_native_unit_of_measurement = "W"
     _attr_device_class = SensorDeviceClass.POWER
@@ -298,10 +298,10 @@ class AvailableSensor(EffektvaktEntity, SensorEntity):
         return self.coordinator.available_watts
 
 
-class StatusSensor(EffektvaktEntity, SensorEntity):
+class StatusSensor(EnergistyringEntity, SensorEntity):
     """Antall kuttede trinn, med vaktens fulle status i attributtene."""
 
-    _attr_name = "Effektvakt status"
+    _attr_name = "Energistyring status"
 
     def __init__(self, coordinator) -> None:
         super().__init__(coordinator, "status")
@@ -328,7 +328,7 @@ class StatusSensor(EffektvaktEntity, SensorEntity):
         return dict(self.coordinator.adapter.status.get("attributes", {}))
 
 
-class MonthPeakSensor(EffektvaktEntity, SensorEntity):
+class MonthPeakSensor(EnergistyringEntity, SensorEntity):
     """Månedens høyeste enkelttime.
 
     Utledes av de samme døgnverdiene som effektleddet, ikke av en egen
@@ -341,7 +341,7 @@ class MonthPeakSensor(EffektvaktEntity, SensorEntity):
     konservativ pekepinn.
     """
 
-    _attr_name = "Effektvakt maks denne maneden"
+    _attr_name = "Energistyring maks denne maneden"
     _attr_icon = "mdi:chart-bar"
     _attr_native_unit_of_measurement = "kWh"
     _attr_state_class = SensorStateClass.MEASUREMENT
@@ -368,7 +368,7 @@ class MonthPeakSensor(EffektvaktEntity, SensorEntity):
         }
 
 
-class TariffPeakSensor(EffektvaktEntity, SensorEntity, RestoreEntity):
+class TariffPeakSensor(EnergistyringEntity, SensorEntity, RestoreEntity):
     """Snittet av de tre høyeste timene på tre ulike døgn denne måneden.
 
     Dette er grunnlaget nettleias effektledd prises ut fra — ikke den enkelte
@@ -379,7 +379,7 @@ class TariffPeakSensor(EffektvaktEntity, SensorEntity, RestoreEntity):
     sammen med measurement, og uten state_class lagres ingen langtidsstatistikk.
     """
 
-    _attr_name = "Effektvakt effektledd"
+    _attr_name = "Energistyring effektledd"
     _attr_icon = "mdi:chart-box-outline"
     _attr_native_unit_of_measurement = "kWh"
     _attr_state_class = SensorStateClass.MEASUREMENT

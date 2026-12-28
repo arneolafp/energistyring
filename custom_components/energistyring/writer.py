@@ -1,7 +1,7 @@
 """Den ene som faktisk skriver til klimaentitetene.
 
 Lagene melder ønsker til resolveren, resolveren regner ut svaret, og denne
-setter det. Ingen andre i effektvakta kaller `climate.set_temperature`.
+setter det. Ingen andre i energistyringa kaller `climate.set_temperature`.
 
 Den holder rede på hvilke entiteter den har rørt, fordi overgangen tilbake
 krever en skriving: når siste lag slipper et rom, må grunnlinja settes én
@@ -73,7 +73,7 @@ class SetpointWriter:
                     if self._write(entity, resolution.base):
                         writes += 1
                     log.info(
-                        "Effektvakt: slipper %s tilbake på %g",
+                        "Energistyring: slipper %s tilbake på %g",
                         entity,
                         resolution.base,
                     )
@@ -88,7 +88,7 @@ class SetpointWriter:
                     self._set_mode(entity, MODE_OFF)
                     writes += 1
                     self._switched_off.add(entity)
-                    log.info("Effektvakt: %s → %s", entity, resolution.explanation)
+                    log.info("Energistyring: %s → %s", entity, resolution.explanation)
                 self._held.add(entity)
                 continue
 
@@ -101,7 +101,7 @@ class SetpointWriter:
 
             if self._write(entity, resolution.target):
                 writes += 1
-                log.info("Effektvakt: %s → %s", entity, resolution.explanation)
+                log.info("Energistyring: %s → %s", entity, resolution.explanation)
             self._held.add(entity)
         return writes
 

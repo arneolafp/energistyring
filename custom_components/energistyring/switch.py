@@ -1,4 +1,4 @@
-"""Bryteren som armerer effektvakta."""
+"""Bryteren som armerer energistyringa."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import RestoreEntity
 
-from .entity import EffektvaktEntity
+from .entity import EnergistyringEntity
 
 
 async def async_setup_entry(
@@ -19,14 +19,14 @@ async def async_setup_entry(
     async_add_entities([GuardSwitch(entry.runtime_data)])
 
 
-class GuardSwitch(EffektvaktEntity, SwitchEntity, RestoreEntity):
+class GuardSwitch(EnergistyringEntity, SwitchEntity, RestoreEntity):
     """Av betyr at vakten måler og varsler, men aldri rører en last.
 
     Defaulter til av. Å begynne å kutte laster av seg selv rett etter
     installasjon er ikke noe en integrasjon skal gjøre uten at noen har sagt ja.
     """
 
-    _attr_name = "Effektvakt"
+    _attr_name = "Energistyring"
     _attr_icon = "mdi:transmission-tower"
     guard_role = "enabled"
 

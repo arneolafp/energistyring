@@ -1,7 +1,7 @@
 """Tests for the setpoint resolver."""
 
 import pytest
-from effektvakt_resolver import MODE_OFF, SetpointResolver
+from energistyring_resolver import MODE_OFF, SetpointResolver
 
 
 @pytest.fixture

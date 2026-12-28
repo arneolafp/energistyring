@@ -3,7 +3,7 @@ import_history:
   description: >
     Regner ut effektleddet for inneværende måned ut fra forbruket Home
     Assistant allerede har lagret, og skriver resultatet til sensoren
-    «Effektvakt effektledd». Uten dette starter sensoren tom og bruker en
+    «Energistyring effektledd». Uten dette starter sensoren tom og bruker en
     måned på å fylle seg opp. Kan kjøres flere ganger — den senker aldri et
     tall som allerede er målt.
   fields:

@@ -2,7 +2,7 @@
   "config": {
     "step": {
       "user": {
-        "title": "Effektvakt",
+        "title": "Energistyring",
         "description": "Setter opp kutt-trappa. Legg til én last per forbruker etterpå.",
         "data": {
           "power_source": "Effektsensor fra måleren (W)",
@@ -19,7 +19,7 @@
       }
     },
     "abort": {
-      "already_configured": "Effektvakt er allerede satt opp."
+      "already_configured": "Energistyring er allerede satt opp."
     }
   },
   "config_subentries": {
