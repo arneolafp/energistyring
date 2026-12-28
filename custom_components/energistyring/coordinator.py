@@ -19,6 +19,10 @@ from .const import (
     CONF_DEMAND_PERSONS,
     CONF_DEMAND_TARGET,
     CONF_POWER_KW,
+    CONF_TARIFF_DAY,
+    CONF_TARIFF_DAY_END,
+    CONF_TARIFF_DAY_START,
+    CONF_TARIFF_NIGHT,
     CONF_ENTITY,
     CONF_HOURS_ENTITY,
     CONF_MAX_PRICE_ENTITY,
@@ -56,7 +60,7 @@ from .metering import (
 from .load_resolver import LoadResolution, LoadResolver
 from .load_schedule import ScheduledLoad
 from .load_writer import LoadWriter
-from .price_engine import PriceEngine
+from .price_engine import GridTariff, PriceEngine
 from .peak_guard import PeakGuard
 from .resolver import SetpointResolver
 from .writer import SetpointWriter
@@ -105,7 +109,11 @@ class EnergistyringCoordinator:
         # Prisplanleggeren. Uten en priskilde finnes den ikke, og det er en
         # gyldig installasjon: vakten alene gjør full nytte.
         price_entity = options.get(CONF_PRICE_ENTITY)
-        self.price_engine = PriceEngine(self.adapter, price_entity) if price_entity else None
+        self.price_engine = (
+            PriceEngine(self.adapter, price_entity, self._build_tariff(options))
+            if price_entity
+            else None
+        )
         self.scheduled_loads: list[ScheduledLoad] = self._build_scheduled_loads()
 
         self.guard = PeakGuard(
@@ -152,6 +160,25 @@ class EnergistyringCoordinator:
         self._unsub = None
 
     # -- prisplanlegging -----------------------------------------------
+
+    def _build_tariff(self, options: dict[str, Any]) -> GridTariff | None:
+        """Energileddet, om satsene er satt.
+
+        Er begge null, er det ingenting å legge på, og planen rangerer på ren
+        spotpris. Det er riktig bare så lenge leddet er lite — og det er det
+        på vei til å slutte å være.
+        """
+        day = options.get(CONF_TARIFF_DAY, 0.0)
+        night = options.get(CONF_TARIFF_NIGHT, 0.0)
+        if not day and not night:
+            return None
+        return GridTariff(
+            self.adapter,
+            day_rate=day,
+            night_rate=night,
+            day_start_hour=int(options.get(CONF_TARIFF_DAY_START, 6)),
+            day_end_hour=int(options.get(CONF_TARIFF_DAY_END, 22)),
+        )
 
     def _build_scheduled_loads(self) -> list[ScheduledLoad]:
         """Lag én planlegger per last som har fått en frist.

@@ -244,6 +244,23 @@ endre seg når de ekte prisene kommer.
 kvarter; planleggeren regner i intervaller og deler på varigheten deres.
 Nordpools overgang til kvarter krevde ingen endring.
 
+#### Nettleddet hører med
+
+Spotprisen er ikke det du betaler. Energileddet i nettleia legges på hver
+kWh, og det følger klokka: dagsats på hverdager, nattsats om natta og hele
+helga. Rangerer planen på ren spotpris, rangerer den mot feil tall.
+
+Så lenge leddet var lite var forskjellen kosmetisk, men den kan snu
+rekkefølgen. En dagtime til 1,00 i spot koster 1,46 med dagsats; en
+nattetime til 1,10 koster 1,41. Spotprisen peker på dagtimen, regninga på
+natta.
+
+Satsene settes under integrasjonens innstillinger, og tar et tall eller
+entiteten som holder tallet. Står begge på null, regnes det på ren spotpris.
+Leddet er en **regel**, ikke en måling, så det bor her framfor i en kurve noe
+annet regner ut — da kan det testes, og satsene skrus opp ved nyttår uten at
+noe annet røres.
+
 #### Hvem vinner
 
 Planleggeren og effektvakta rører de samme bryterne, og de vil ofte motsatt

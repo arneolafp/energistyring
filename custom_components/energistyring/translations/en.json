@@ -11,12 +11,20 @@
           "restore_margin": "Hysteresis before restoring (kWh)",
           "min_shed": "Minimum time a load stays shed (seconds)",
           "settle": "Pause after each action (seconds)",
-          "price_entity": "Spot price sensor (optional)"
+          "price_entity": "Spot price sensor (optional)",
+          "tariff_day_rate": "Grid tariff, day (per kWh)",
+          "tariff_night_rate": "Grid tariff, night and weekend (per kWh)",
+          "tariff_day_start": "Day rate from (hour)",
+          "tariff_day_end": "Day rate until (hour)"
         },
         "data_description": {
           "power_source": "Instantaneous power in watts from the meter. Search for e.g. 'active power'. Should update often — every 10 seconds is good.",
           "smoothing": "Stops a brief spike reading as a trend. 0 disables smoothing.",
-          "price_entity": "The Nordpool sensor carrying raw_today/raw_tomorrow. Without it there is no price scheduling and the guard runs alone."
+          "price_entity": "The Nordpool sensor carrying raw_today/raw_tomorrow. Without it there is no price scheduling and the guard runs alone.",
+          "tariff_day_rate": "The grid's energy charge, added to the spot price before slots are ranked. Both rates zero means the plan ranks on spot price alone.",
+          "tariff_night_rate": "The night rate, which also applies all of Saturday and Sunday.",
+          "tariff_day_start": "6 means the day rate applies from 06:00.",
+          "tariff_day_end": "22 means the day rate applies until 22:00."
         }
       }
     },
@@ -162,12 +170,20 @@
           "restore_margin": "Hysteresis before restoring (kWh)",
           "min_shed": "Minimum time a load stays shed (seconds)",
           "settle": "Pause after each action (seconds)",
-          "price_entity": "Spot price sensor (optional)"
+          "price_entity": "Spot price sensor (optional)",
+          "tariff_day_rate": "Grid tariff, day (per kWh)",
+          "tariff_night_rate": "Grid tariff, night and weekend (per kWh)",
+          "tariff_day_start": "Day rate from (hour)",
+          "tariff_day_end": "Day rate until (hour)"
         },
         "data_description": {
           "power_source": "Instantaneous power in watts from the meter. Search for e.g. 'active power'. Should update often — every 10 seconds is good.",
           "smoothing": "Stops a brief spike reading as a trend. 0 disables smoothing.",
-          "price_entity": "The Nordpool sensor carrying raw_today/raw_tomorrow. Without it there is no price scheduling and the guard runs alone."
+          "price_entity": "The Nordpool sensor carrying raw_today/raw_tomorrow. Without it there is no price scheduling and the guard runs alone.",
+          "tariff_day_rate": "The grid's energy charge, added to the spot price before slots are ranked. Both rates zero means the plan ranks on spot price alone.",
+          "tariff_night_rate": "The night rate, which also applies all of Saturday and Sunday.",
+          "tariff_day_start": "6 means the day rate applies from 06:00.",
+          "tariff_day_end": "22 means the day rate applies until 22:00."
         }
       }
     }

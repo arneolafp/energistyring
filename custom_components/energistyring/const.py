@@ -60,6 +60,14 @@ CONF_SETTLE = "settle"
 # er en gyldig tilstand: vakten alene er en komplett installasjon.
 CONF_PRICE_ENTITY = "price_entity"
 
+# Energileddet i nettleia. Legges på spotprisen før noe rangeres, slik at
+# planen følger det kunden betaler og ikke bare kraftprisen. Satsene tar et
+# tall eller entiteten som holder tallet.
+CONF_TARIFF_DAY = "tariff_day_rate"
+CONF_TARIFF_NIGHT = "tariff_night_rate"
+CONF_TARIFF_DAY_START = "tariff_day_start"
+CONF_TARIFF_DAY_END = "tariff_day_end"
+
 DEFAULT_MARGIN = 0.5
 DEFAULT_INTERVAL = 20
 DEFAULT_SMOOTHING = 120

@@ -33,6 +33,10 @@ from .const import (
     CONF_MAX_PRICE_ENTITY,
     CONF_PRICE_ENTITY,
     CONF_SCHEDULE_ENABLED_ENTITY,
+    CONF_TARIFF_DAY,
+    CONF_TARIFF_DAY_END,
+    CONF_TARIFF_DAY_START,
+    CONF_TARIFF_NIGHT,
     CONF_ENABLED,
     CONF_INTERVAL,
     CONF_MIN_SHED,
@@ -253,6 +257,36 @@ def _settings_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
                 CONF_PRICE_ENTITY, description=_prefill(CONF_PRICE_ENTITY, d)
             ): selector.EntitySelector(
                 selector.EntitySelectorConfig(domain="sensor")
+            ),
+            # Energileddet. Null betyr at planen rangerer på ren spotpris,
+            # som er riktig bare så lenge leddet er lite.
+            vol.Optional(
+                CONF_TARIFF_DAY, default=d.get(CONF_TARIFF_DAY, 0.0)
+            ): selector.NumberSelector(
+                selector.NumberSelectorConfig(
+                    min=0, max=5, step=0.001, mode=selector.NumberSelectorMode.BOX
+                )
+            ),
+            vol.Optional(
+                CONF_TARIFF_NIGHT, default=d.get(CONF_TARIFF_NIGHT, 0.0)
+            ): selector.NumberSelector(
+                selector.NumberSelectorConfig(
+                    min=0, max=5, step=0.001, mode=selector.NumberSelectorMode.BOX
+                )
+            ),
+            vol.Optional(
+                CONF_TARIFF_DAY_START, default=d.get(CONF_TARIFF_DAY_START, 6)
+            ): selector.NumberSelector(
+                selector.NumberSelectorConfig(
+                    min=0, max=23, step=1, mode=selector.NumberSelectorMode.BOX
+                )
+            ),
+            vol.Optional(
+                CONF_TARIFF_DAY_END, default=d.get(CONF_TARIFF_DAY_END, 22)
+            ): selector.NumberSelector(
+                selector.NumberSelectorConfig(
+                    min=1, max=24, step=1, mode=selector.NumberSelectorMode.BOX
+                )
             ),
             vol.Required(
                 CONF_INTERVAL, default=d.get(CONF_INTERVAL, DEFAULT_INTERVAL)

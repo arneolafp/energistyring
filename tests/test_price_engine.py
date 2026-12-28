@@ -5,7 +5,7 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from energistyring_price_engine import PriceEngine, PriceSlot
+from energistyring_price_engine import GridTariff, PriceEngine, PriceSlot
 
 TZ = timezone(timedelta(hours=1))  # CET
 
@@ -206,3 +206,100 @@ class TestKildeformer:
         slots = PriceEngine(mock_app, "sensor.pris").get_today_slots()
         assert slots == []
         assert "Ingen prisintervaller" in caplog.text
+
+
+class TestNettleddet:
+    """Energileddet er en del av det kunden betaler, og skal rangeres med.
+
+    Satsene er hyttas egne slik de sto i desember 2026: 0,314 natt og helg,
+    0,464 dag. 28. desember 2026 er en mandag.
+    """
+
+    TZ = timezone(timedelta(hours=1))
+
+    def _slots(self, mock_app, poster, tariff):
+        mock_app.get_state = MagicMock(
+            side_effect=lambda e, **kw: poster if kw.get("attribute") else "unknown"
+        )
+        return PriceEngine(mock_app, "sensor.pris", tariff).get_today_slots()
+
+    def _post(self, dag, time, verdi):
+        start = datetime(2026, 12, dag, time, 0, tzinfo=self.TZ)
+        return {"start": start, "end": start + timedelta(hours=1), "value": verdi}
+
+    def test_dag_og_natt_faar_hver_sin_sats(self, mock_app):
+        tariff = GridTariff(mock_app, day_rate=0.464, night_rate=0.314)
+        slots = self._slots(
+            mock_app,
+            [self._post(28, 4, 1.0), self._post(28, 12, 1.0)],
+            tariff,
+        )
+        natt, dag = sorted(slots, key=lambda s: s.start)
+        assert round(natt.price, 4) == 1.314
+        assert round(dag.price, 4) == 1.464
+
+    def test_helga_gaar_paa_nattsats_hele_doegnet(self, mock_app):
+        """Lørdag 26. desember 2026, midt på dagen."""
+        tariff = GridTariff(mock_app, day_rate=0.464, night_rate=0.314)
+        slots = self._slots(mock_app, [self._post(26, 12, 1.0)], tariff)
+        assert round(slots[0].price, 4) == 1.314
+
+    def test_nettleddet_kan_snu_rekkefolgen(self, mock_app):
+        """Hele poenget. Uten leddet rangeres feil intervall først.
+
+        Dagtimen har lavest spotpris, men høyest nettledd. Det kunden
+        betaler er lavest i nattetimen, og det er den lasten skal gå i.
+        """
+        poster = [self._post(28, 4, 1.10), self._post(28, 12, 1.00)]
+
+        uten = self._slots(mock_app, poster, None)
+        assert sorted(uten)[0].start.hour == 12, "spot alene peker på dagtimen"
+
+        tariff = GridTariff(mock_app, day_rate=0.464, night_rate=0.314)
+        med = self._slots(mock_app, poster, tariff)
+        assert sorted(med)[0].start.hour == 4, (
+            "med nettleddet er nattetimen billigst - 1,414 mot 1,464"
+        )
+
+    def test_satsene_kan_ligge_i_hjelpere(self, mock_app):
+        """Nettleia endrer seg ved nyttår; satsene skal kunne skrus da."""
+        verdier = {
+            "input_number.nettleie_dag": "0.72",
+            "input_number.nettleie_natt": "0.49",
+        }
+        poster = [self._post(28, 12, 1.0)]
+
+        def svar(e, **kw):
+            if kw.get("attribute"):
+                return poster
+            return verdier.get(e, "unknown")
+
+        mock_app.get_state = MagicMock(side_effect=svar)
+        tariff = GridTariff(
+            mock_app,
+            day_rate="input_number.nettleie_dag",
+            night_rate="input_number.nettleie_natt",
+        )
+        slots = PriceEngine(mock_app, "sensor.pris", tariff).get_today_slots()
+        assert round(slots[0].price, 4) == 1.72
+
+    def test_stedfortrederen_bytter_sats_naar_fredag_blir_loerdag(self, mock_app):
+        """Morgendagens priser mangler før kl. 13, og da brukes dagens kurve.
+
+        Blir den forskjøvet uten at satsen følger med, planlegges helga mot
+        hverdagstall. 25. desember 2026 er en fredag.
+        """
+        tariff = GridTariff(mock_app, day_rate=0.464, night_rate=0.314)
+        poster = [self._post(25, 12, 1.0)]
+        mock_app.get_state = MagicMock(
+            side_effect=lambda e, **kw: poster if kw.get("attribute") else "unknown"
+        )
+        motor = PriceEngine(mock_app, "sensor.pris", tariff)
+        fredag = motor.get_today_slots()
+        assert round(fredag[0].price, 4) == 1.464
+
+        loerdag = motor.get_proxy_tomorrow(fredag)
+        assert loerdag[0].start.weekday() == 5
+        assert round(loerdag[0].price, 4) == 1.314, (
+            "satsen maa foelge med naar intervallet skyves inn i helga"
+        )

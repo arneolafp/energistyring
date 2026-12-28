@@ -23,11 +23,54 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from typing import Any
 
+from .numbers import resolve_number
+
 _LOGGER = logging.getLogger(__name__)
 
 # Prisen vi later som om det er når kilden ikke svarer. Høy med vilje: et
 # ukjent tall skal aldri se ut som et røverkjøp og starte en last.
 UNKNOWN_PRICE = 999.0
+
+
+class GridTariff:
+    """Energileddet i nettleia: kroner per kWh, som følger klokka.
+
+    Dette er ikke spotpris, men det legges på hver kWh på nøyaktig samme
+    måte, og en plan som ser bort fra det rangerer intervallene mot feil
+    tall. Så lenge leddet var lite var forskjellen kosmetisk. Det er den
+    ikke lenger.
+
+    Norsk nettleie har to satser: dag på hverdager, og natt — som også
+    gjelder hele helga. Leddet er en **regel**, ikke en måling, og hører
+    derfor hjemme her framfor i en kurve noen andre regner ut: da kan det
+    testes uten HA, og satsene skrus opp uten at noe annet røres.
+
+    Satsene tar et tall eller entiteten som holder tallet. Nettleia endrer
+    seg ved nyttår, og da skal ingen måtte inn i konfigurasjonsflyten.
+    """
+
+    def __init__(
+        self,
+        app: Any,
+        day_rate: float | str = 0.0,
+        night_rate: float | str = 0.0,
+        day_start_hour: int = 6,
+        day_end_hour: int = 22,
+    ) -> None:
+        self._app = app
+        self._day_rate = day_rate
+        self._night_rate = night_rate
+        self._day_start_hour = day_start_hour
+        self._day_end_hour = day_end_hour
+
+    def rate_at(self, moment: datetime) -> float:
+        """Satsen som gjelder i dette øyeblikket."""
+        # Lørdag og søndag går på nattsats hele døgnet.
+        if moment.weekday() >= 5:
+            return resolve_number(self._app, self._night_rate)
+        if self._day_start_hour <= moment.hour < self._day_end_hour:
+            return resolve_number(self._app, self._day_rate)
+        return resolve_number(self._app, self._night_rate)
 
 
 def _implied_end(raw: list[dict], i: int, start: datetime) -> datetime | None:
@@ -100,9 +143,12 @@ class PriceSlot:
 class PriceEngine:
     """Leser prisene og svarer på spørsmål om dem."""
 
-    def __init__(self, app: Any, price_entity: str) -> None:
+    def __init__(
+        self, app: Any, price_entity: str, tariff: GridTariff | None = None
+    ) -> None:
         self._app = app
         self._entity = price_entity
+        self._tariff = tariff
 
     # -- kilden --------------------------------------------------------
 
@@ -130,6 +176,11 @@ class PriceEngine:
             if day_offset:
                 start += timedelta(days=day_offset)
                 end += timedelta(days=day_offset)
+            # Nettleddet legges på her, før noe rangeres, slik at alt
+            # nedenfor — billigste intervaller, vinduer, planen — regner på
+            # det kunden faktisk betaler.
+            if self._tariff is not None:
+                price += self._tariff.rate_at(start)
             slots.append(PriceSlot(price=price, start=start, end=end))
 
         # Én tapt post er et hull planleggeren takler. *Alle* postene tapt er
@@ -171,12 +222,25 @@ class PriceEngine:
             today_slots = self.get_today_slots()
         return [
             PriceSlot(
-                price=s.price,
+                price=s.price + self._tariff_delta(s.start),
                 start=s.start + timedelta(days=1),
                 end=s.end + timedelta(days=1),
             )
             for s in today_slots
         ]
+
+    def _tariff_delta(self, start: datetime) -> float:
+        """Hvor mye nettleddet flytter seg når et intervall skyves et døgn.
+
+        Stedfortrederen er dagens kurve forskjøvet, og satsen følger
+        ukedagen. En fredag som blir lørdag skifter fra dag- til nattsats,
+        og uten dette ville helga blitt planlagt mot hverdagstall.
+        """
+        if self._tariff is None:
+            return 0.0
+        return self._tariff.rate_at(start + timedelta(days=1)) - self._tariff.rate_at(
+            start
+        )
 
     # -- punktet nå ------------------------------------------------------
 
