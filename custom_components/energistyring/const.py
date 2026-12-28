@@ -20,6 +20,18 @@ CONF_TEMP_ENTITY = "temp_entity"
 # kuttet som biter, og det eneste som ikke starter en skrivekrig.
 CONF_EXTERNAL_SETPOINT = "external_setpoint"
 
+# --- prisplanlegging per last ------------------------------------------
+# En bryterlast som skal gå et visst antall timer før en frist, og som ikke
+# bryr seg om *når*: VVB, elbillader, varmekabler. Feltene er valgfrie, og
+# fristen er den som avgjør: uten den er lasten bare en kuttkandidat.
+CONF_DEADLINE_ENTITY = "deadline_entity"
+CONF_HOURS_ENTITY = "hours_needed_entity"
+CONF_MAX_PRICE_ENTITY = "max_price_entity"
+# Egen av/på for planleggingen. Skilt fra `enabled`, som gjelder om vakten
+# får kutte lasten i det hele tatt — man kan godt ville kutte en last uten
+# å ville planlegge den.
+CONF_SCHEDULE_ENABLED_ENTITY = "schedule_enabled_entity"
+
 DEFAULT_PRIORITY = 50
 DEFAULT_POWER_KW = 1.5
 DEFAULT_REDUCE_DEGREES = 3.0
@@ -34,6 +46,9 @@ CONF_SMOOTHING = "smoothing"
 CONF_RESTORE_MARGIN = "restore_margin"
 CONF_MIN_SHED = "min_shed"
 CONF_SETTLE = "settle"
+# Spotprisene planleggeren leser. Uten den er det ingen planlegging — og det
+# er en gyldig tilstand: vakten alene er en komplett installasjon.
+CONF_PRICE_ENTITY = "price_entity"
 
 DEFAULT_MARGIN = 0.5
 DEFAULT_INTERVAL = 20

@@ -10,11 +10,13 @@
           "smoothing": "Power smoothing window (seconds)",
           "restore_margin": "Hysteresis before restoring (kWh)",
           "min_shed": "Minimum time a load stays shed (seconds)",
-          "settle": "Pause after each action (seconds)"
+          "settle": "Pause after each action (seconds)",
+          "price_entity": "Spot price sensor (optional)"
         },
         "data_description": {
           "power_source": "Instantaneous power in watts from the meter. Search for e.g. 'active power'. Should update often — every 10 seconds is good.",
-          "smoothing": "Stops a brief spike reading as a trend. 0 disables smoothing."
+          "smoothing": "Stops a brief spike reading as a trend. 0 disables smoothing.",
+          "price_entity": "The Nordpool sensor carrying raw_today/raw_tomorrow. Without it there is no price scheduling and the guard runs alone."
         }
       }
     },
@@ -95,6 +97,36 @@
             "temp_entity": "Use when the thermostat's own reading is not the room it heats.",
             "external_setpoint": "Turn on when another automation writes the setpoint. The load is then cut by switching it off, because a nudge would be overwritten."
           }
+        },
+        "switch": {
+          "title": "Price scheduling (optional)",
+          "data": {
+            "deadline_entity": "Deadline — hour of day",
+            "hours_needed_entity": "Hours needed",
+            "max_price_entity": "Price cap",
+            "schedule_enabled_entity": "Scheduling on/off"
+          },
+          "data_description": {
+            "deadline_entity": "Helper holding the hour the load must be done by. 7 means 07:00. Leave empty if the load should only be a shed candidate.",
+            "hours_needed_entity": "Helper holding how many hours the load needs. They are placed in the cheapest slots before the deadline.",
+            "max_price_entity": "The load skips slots dearer than this, even if it then misses the deadline. 0 means no cap.",
+            "schedule_enabled_entity": "Turn this off and the scheduler releases the load entirely. The guard can still shed it."
+          }
+        },
+        "reconfigure_switch": {
+          "title": "Price scheduling (optional)",
+          "data": {
+            "deadline_entity": "Deadline — hour of day",
+            "hours_needed_entity": "Hours needed",
+            "max_price_entity": "Price cap",
+            "schedule_enabled_entity": "Scheduling on/off"
+          },
+          "data_description": {
+            "deadline_entity": "Helper holding the hour the load must be done by. 7 means 07:00. Leave empty if the load should only be a shed candidate.",
+            "hours_needed_entity": "Helper holding how many hours the load needs. They are placed in the cheapest slots before the deadline.",
+            "max_price_entity": "The load skips slots dearer than this, even if it then misses the deadline. 0 means no cap.",
+            "schedule_enabled_entity": "Turn this off and the scheduler releases the load entirely. The guard can still shed it."
+          }
         }
       }
     }
@@ -109,11 +141,13 @@
           "smoothing": "Power smoothing window (seconds)",
           "restore_margin": "Hysteresis before restoring (kWh)",
           "min_shed": "Minimum time a load stays shed (seconds)",
-          "settle": "Pause after each action (seconds)"
+          "settle": "Pause after each action (seconds)",
+          "price_entity": "Spot price sensor (optional)"
         },
         "data_description": {
           "power_source": "Instantaneous power in watts from the meter. Search for e.g. 'active power'. Should update often — every 10 seconds is good.",
-          "smoothing": "Stops a brief spike reading as a trend. 0 disables smoothing."
+          "smoothing": "Stops a brief spike reading as a trend. 0 disables smoothing.",
+          "price_entity": "The Nordpool sensor carrying raw_today/raw_tomorrow. Without it there is no price scheduling and the guard runs alone."
         }
       }
     }

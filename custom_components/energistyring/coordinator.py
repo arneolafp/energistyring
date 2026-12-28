@@ -12,6 +12,13 @@ from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    CONF_DEADLINE_ENTITY,
+    CONF_ENTITY,
+    CONF_HOURS_ENTITY,
+    CONF_MAX_PRICE_ENTITY,
+    CONF_PRICE_ENTITY,
+    CONF_SCHEDULE_ENABLED_ENTITY,
+    SUBENTRY_LOAD,
     CONF_INTERVAL,
     CONF_MARGIN,
     CONF_MIN_SHED,
@@ -40,8 +47,10 @@ from .metering import (
     resolve_ceiling,
     resolve_limit,
 )
-from .load_resolver import LoadResolver
+from .load_resolver import LoadResolution, LoadResolver
+from .load_schedule import ScheduledLoad
 from .load_writer import LoadWriter
+from .price_engine import PriceEngine
 from .peak_guard import PeakGuard
 from .resolver import SetpointResolver
 from .writer import SetpointWriter
@@ -87,6 +96,12 @@ class EnergistyringCoordinator:
         self.load_resolver = LoadResolver()
         self.load_writer = LoadWriter(self.adapter)
 
+        # Prisplanleggeren. Uten en priskilde finnes den ikke, og det er en
+        # gyldig installasjon: vakten alene gjør full nytte.
+        price_entity = options.get(CONF_PRICE_ENTITY)
+        self.price_engine = PriceEngine(self.adapter, price_entity) if price_entity else None
+        self.scheduled_loads: list[ScheduledLoad] = self._build_scheduled_loads()
+
         self.guard = PeakGuard(
             self.adapter,
             {
@@ -129,6 +144,77 @@ class EnergistyringCoordinator:
         self.smoothed_watts: float = 0.0
         self._listeners: list[Any] = []
         self._unsub = None
+
+    # -- prisplanlegging -----------------------------------------------
+
+    def _build_scheduled_loads(self) -> list[ScheduledLoad]:
+        """Lag én planlegger per last som har fått en frist.
+
+        Fristen er det som skiller en planlagt last fra en ren kuttkandidat.
+        Uten priskilde lages ingen — da ville de regnet med ukjent pris, og
+        ukjent pris er med vilje satt høyt, så ingenting ville gått på.
+        """
+        if self.price_engine is None:
+            return []
+
+        loads: list[ScheduledLoad] = []
+        for sub in self.entry.subentries.values():
+            if sub.subentry_type != SUBENTRY_LOAD:
+                continue
+            data = dict(sub.data)
+            entity = data.get(CONF_ENTITY, "")
+            deadline = data.get(CONF_DEADLINE_ENTITY)
+            if not deadline or not entity.startswith("switch."):
+                # Et rom har ingen frist å rekke. Planlegging gjelder laster
+                # som skal gå et antall timer, ikke holde en temperatur.
+                continue
+            loads.append(
+                ScheduledLoad(
+                    self.adapter,
+                    self.price_engine,
+                    {
+                        "name": sub.title or entity,
+                        "switch": entity,
+                        "hours_needed_entity": data.get(CONF_HOURS_ENTITY, ""),
+                        "deadline_entity": deadline,
+                        "max_price_entity": data.get(CONF_MAX_PRICE_ENTITY),
+                        "enabled_entity": data.get(CONF_SCHEDULE_ENABLED_ENTITY),
+                    },
+                )
+            )
+        return loads
+
+    def _submit_schedule(self, now: datetime) -> None:
+        """La planleggeren melde ønskene sine for denne ticken.
+
+        Prisene leses én gang og deles. Hver last ville ellers parset hele
+        kurven for seg, og det er den samme kurven.
+        """
+        if not self.scheduled_loads:
+            return
+        all_slots = self.price_engine.get_all_slots()
+        for load in self.scheduled_loads:
+            load.update_schedule(now, all_slots)
+            load.submit(now, self.load_resolver)
+
+    def _resolve_loads(self) -> dict[str, LoadResolution]:
+        """Alle bryterlaster noen har en mening om.
+
+        Tre kilder, fordi ingen av dem er komplett alene:
+
+        - **Vakten** kjenner trappa si, og lastene den nettopp har sluppet.
+        - **Resolveren** kjenner alt noen har et levende ønske om — en
+          planlagt last trenger ikke stå i trappa i det hele tatt.
+        - **Writeren** kjenner alt vi fortsatt holder. Den er den eneste som
+          vet om en last ingen lenger ønsker noe for: slipper planleggeren
+          den, forsvinner den fra de to første, og uten dette ble den stående
+          som vi forlot den i stedet for å gis tilbake.
+        """
+        loads = self.guard.resolve_loads()
+        for entity in (*self.load_resolver.entities, *self.load_writer.held):
+            if entity not in loads:
+                loads[entity] = self.load_resolver.resolve(entity)
+        return loads
 
     # -- lifecycle -----------------------------------------------------
 
@@ -182,7 +268,11 @@ class EnergistyringCoordinator:
             self.guard.update(now)
             # Vakten har meldt inn eller sluppet ønsker. Nå settes resultatet.
             self.writer.apply(self.guard.resolve_targets())
-            self.load_writer.apply(self.guard.resolve_loads())
+            # Planleggeren melder etter vakten, slik at begge ønskene ligger
+            # inne før den ene skrivingen. Rekkefølgen spiller likevel ingen
+            # rolle for utfallet — nektet vinner uansett hvem som kom først.
+            self._submit_schedule(now)
+            self.load_writer.apply(self._resolve_loads())
         except Exception:  # noqa: BLE001 - a bad tick must not kill the timer
             _LOGGER.exception("Energistyring: feil i kontrolløkka")
 

@@ -23,6 +23,11 @@ from homeassistant.core import callback
 from homeassistant.helpers import selector
 
 from .const import (
+    CONF_DEADLINE_ENTITY,
+    CONF_HOURS_ENTITY,
+    CONF_MAX_PRICE_ENTITY,
+    CONF_PRICE_ENTITY,
+    CONF_SCHEDULE_ENABLED_ENTITY,
     CONF_ENABLED,
     CONF_INTERVAL,
     CONF_MIN_SHED,
@@ -152,6 +157,45 @@ def _climate_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
     )
 
 
+
+def _switch_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
+    """Prisplanlegging. Bare for brytere, og bare hvis man vil.
+
+    En bryterlast som skal gå et visst antall timer før en frist, og som ikke
+    bryr seg om *når*, kan legges i døgnets billigste intervaller. Et rom kan
+    ikke: det skal holde en temperatur, ikke rekke et antall timer.
+
+    Alt her er valgfritt. Står fristen tom, er lasten bare en kuttkandidat for
+    vakten, slik den var før.
+    """
+    d = defaults or {}
+    return vol.Schema(
+        {
+            vol.Optional(
+                CONF_DEADLINE_ENTITY, description=_prefill(CONF_DEADLINE_ENTITY, d)
+            ): selector.EntitySelector(
+                selector.EntitySelectorConfig(domain="input_number")
+            ),
+            vol.Optional(
+                CONF_HOURS_ENTITY, description=_prefill(CONF_HOURS_ENTITY, d)
+            ): selector.EntitySelector(
+                selector.EntitySelectorConfig(domain="input_number")
+            ),
+            vol.Optional(
+                CONF_MAX_PRICE_ENTITY, description=_prefill(CONF_MAX_PRICE_ENTITY, d)
+            ): selector.EntitySelector(
+                selector.EntitySelectorConfig(domain="input_number")
+            ),
+            vol.Optional(
+                CONF_SCHEDULE_ENABLED_ENTITY,
+                description=_prefill(CONF_SCHEDULE_ENABLED_ENTITY, d),
+            ): selector.EntitySelector(
+                selector.EntitySelectorConfig(domain="input_boolean")
+            ),
+        }
+    )
+
+
 def _settings_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
     """Måler og reguleringens tempo.
 
@@ -168,6 +212,13 @@ def _settings_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
             # velgeren gjør jobben filteret ellers ville gjort.
             vol.Required(
                 CONF_POWER_SOURCE, description=_prefill(CONF_POWER_SOURCE, d)
+            ): selector.EntitySelector(
+                selector.EntitySelectorConfig(domain="sensor")
+            ),
+            # Valgfri. Uten den finnes ingen prisplanlegging, og vakten
+            # kjører alene — en fullgod installasjon.
+            vol.Optional(
+                CONF_PRICE_ENTITY, description=_prefill(CONF_PRICE_ENTITY, d)
             ): selector.EntitySelector(
                 selector.EntitySelectorConfig(domain="sensor")
             ),
@@ -279,6 +330,16 @@ class LoadSubentryFlowHandler(ConfigSubentryFlow):
         self._data = _clean(user_input)
         if _is_climate(self._data.get(CONF_ENTITY)):
             return await self.async_step_climate()
+        return await self.async_step_switch()
+
+    async def async_step_switch(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        if user_input is None:
+            return self.async_show_form(
+                step_id="switch", data_schema=_switch_schema(self._data)
+            )
+        self._data.update(_clean(user_input))
         return self._finish()
 
     async def async_step_climate(
@@ -315,6 +376,24 @@ class LoadSubentryFlowHandler(ConfigSubentryFlow):
             CONF_EXTERNAL_SETPOINT,
         ):
             self._data.pop(key, None)
+        return await self.async_step_reconfigure_switch()
+
+    async def async_step_reconfigure_switch(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        if user_input is None:
+            return self.async_show_form(
+                step_id="reconfigure_switch", data_schema=_switch_schema(self._data)
+            )
+        # Tømte felter skal bli tomme, ikke falle tilbake på det lagrede.
+        for key in (
+            CONF_DEADLINE_ENTITY,
+            CONF_HOURS_ENTITY,
+            CONF_MAX_PRICE_ENTITY,
+            CONF_SCHEDULE_ENABLED_ENTITY,
+        ):
+            self._data.pop(key, None)
+        self._data.update(_clean(user_input))
         return self._finish()
 
     async def async_step_reconfigure_climate(
@@ -329,6 +408,14 @@ class LoadSubentryFlowHandler(ConfigSubentryFlow):
         self._data.pop(CONF_SETPOINT_ENTITY, None)
         self._data.pop(CONF_TEMP_ENTITY, None)
         self._data.update(_clean(user_input))
+        # Byttet fra bryter til varme: et rom har ingen frist å rekke.
+        for key in (
+            CONF_DEADLINE_ENTITY,
+            CONF_HOURS_ENTITY,
+            CONF_MAX_PRICE_ENTITY,
+            CONF_SCHEDULE_ENABLED_ENTITY,
+        ):
+            self._data.pop(key, None)
         return self._finish()
 
     # -- lagring -------------------------------------------------------
