@@ -113,10 +113,11 @@
             "hours_needed_entity": "Hours needed",
             "max_price_entity": "Price cap",
             "schedule_enabled_entity": "Scheduling on/off",
+            "demand_min_hours_entity": "Maintenance — hours per day",
             "demand_persons_entity": "Number of people",
             "demand_kwh_per_person_entity": "Energy per person per day",
-            "demand_target_entity": "Target temperature",
-            "demand_current_entity": "Measured temperature",
+            "demand_target_entity": "Setpoint (SP)",
+            "demand_current_entity": "Measured value (MV)",
             "demand_kwh_per_unit_entity": "Energy per degree"
           },
           "data_description": {
@@ -124,9 +125,10 @@
             "hours_needed_entity": "Helper holding how many hours the load needs. They are placed in the cheapest slots before the deadline.",
             "max_price_entity": "The load skips slots dearer than this, even if it then misses the deadline. 0 means no cap.",
             "schedule_enabled_entity": "Turn this off and the scheduler releases the load entirely. The guard can still shed it.",
+            "demand_min_hours_entity": "Hours the load runs regardless, also when nobody is there, placed in the cheapest slots. Keeps the tank warm so arrival does not demand a full reheat on top of space heating. With people there the reserve is already larger and the floor does not bind. 0 turns maintenance off.",
             "demand_persons_entity": "Set this and the hours are computed rather than read from 'Hours needed'. The reserve follows occupancy: an empty cabin draws no hot water.",
             "demand_kwh_per_person_entity": "How much each person uses per day. For a hot water tank, 2 kWh is a fair starting point — adjust once you see whether it runs dry.",
-            "demand_target_entity": "What the load should reach. With the measured value this gives the deficit, added to the reserve.",
+            "demand_target_entity": "What the load should reach. With the measured value (MV) this gives the deficit, which is added to the reserve.",
             "demand_current_entity": "Where it is now. If the sensor does not answer, the deficit is left out — a dead reading is not zero degrees.",
             "demand_kwh_per_unit_entity": "Energy per degree. For a 200 litre tank: 200 x 4.186 / 3600 = 0.23 kWh/°C."
           }
@@ -138,10 +140,11 @@
             "hours_needed_entity": "Hours needed",
             "max_price_entity": "Price cap",
             "schedule_enabled_entity": "Scheduling on/off",
+            "demand_min_hours_entity": "Maintenance — hours per day",
             "demand_persons_entity": "Number of people",
             "demand_kwh_per_person_entity": "Energy per person per day",
-            "demand_target_entity": "Target temperature",
-            "demand_current_entity": "Measured temperature",
+            "demand_target_entity": "Setpoint (SP)",
+            "demand_current_entity": "Measured value (MV)",
             "demand_kwh_per_unit_entity": "Energy per degree"
           },
           "data_description": {
@@ -149,9 +152,10 @@
             "hours_needed_entity": "Helper holding how many hours the load needs. They are placed in the cheapest slots before the deadline.",
             "max_price_entity": "The load skips slots dearer than this, even if it then misses the deadline. 0 means no cap.",
             "schedule_enabled_entity": "Turn this off and the scheduler releases the load entirely. The guard can still shed it.",
+            "demand_min_hours_entity": "Hours the load runs regardless, also when nobody is there, placed in the cheapest slots. Keeps the tank warm so arrival does not demand a full reheat on top of space heating. With people there the reserve is already larger and the floor does not bind. 0 turns maintenance off.",
             "demand_persons_entity": "Set this and the hours are computed rather than read from 'Hours needed'. The reserve follows occupancy: an empty cabin draws no hot water.",
             "demand_kwh_per_person_entity": "How much each person uses per day. For a hot water tank, 2 kWh is a fair starting point — adjust once you see whether it runs dry.",
-            "demand_target_entity": "What the load should reach. With the measured value this gives the deficit, added to the reserve.",
+            "demand_target_entity": "What the load should reach. With the measured value (MV) this gives the deficit, which is added to the reserve.",
             "demand_current_entity": "Where it is now. If the sensor does not answer, the deficit is left out — a dead reading is not zero degrees.",
             "demand_kwh_per_unit_entity": "Energy per degree. For a 200 litre tank: 200 x 4.186 / 3600 = 0.23 kWh/°C."
           }

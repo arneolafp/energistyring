@@ -208,25 +208,40 @@ endrer den.
 #### Behov i stedet for et tall
 
 Timebehovet kan stilles for hånd, men det blir fort stående igjen fra forrige
-gang. Settes feltene under **Behovsberegning**, regnes det ut i stedet, av to
+gang. Settes feltene under **Behovsberegning**, regnes det ut i stedet, av tre
 ledd som svarer på hver sin ting:
 
 **Reserven** er energien som vil bli brukt før neste oppvarming, og følger
 antall personer. Den trenger ingen sensor, bare et tall for belegget — og det
 er den vanlige veien inn.
 
-**Etterslepet** er energien som mangler for å nå målet. Det krever en måling,
-og legges til reserven når både mål og målt verdi finnes.
+**Etterslepet** er energien som mangler for å nå settpunktet (SP). Det krever
+en målt verdi (MV), og legges til reserven når begge finnes.
+
+**Vedlikeholdet** er et gulv: timene lasten skal gå uansett, også når ingen er
+der. Det er ikke et tillegg — er det folk der, er reserven allerede større, og
+gulvet binder ikke.
 
 ```
-timer = (etterslep_kWh + reserve_kWh) / lastens effekt      rundet opp til kvarter
+timer = maks(vedlikehold, (etterslep_kWh + reserve_kWh) / lastens effekt)
 ```
+
+Brøken rundes opp til nærmeste kvarter.
 
 For en 200-liters bereder på 1,95 kW med 0,23 kWh per grad og 2 kWh per
 person: fire personer gir 8 kWh, altså 4,25 timer — omtrent én time per person
 og døgn. Står tanken i tillegg 15 grader for kaldt, legges 3,45 kWh til.
 
 Effekten hentes fra lastens eget anslag; den står der allerede.
+
+**Vedlikeholdet finnes fordi en kald tank er dyrere enn den ser ut.** Står en
+bereder helt av mens huset er tomt, må hele oppvarmingen tas ved ankomst — på
+samme tid som rommene varmes opp. For en 200-liters tank er det rundt 15 kWh
+oppå all romvarmen, altså én stor topp rett i ansiktet på vakten, som da må
+kutte noe annet. På et kort besøk rekker vannet dessuten ikke å bli varmt. Et
+par timer i døgnet, lagt i de billigste intervallene, koster lite og fjerner
+begge problemene. Er MV montert, gjør etterslepet jobben bedre: sett gulvet til
+0, så er det borte.
 
 **En sensor som ikke svarer teller ikke som null.** Da utelates etterslepet, og
 reserven svarer alene. Uten det ville en død måling sett ut som en iskald tank

@@ -16,6 +16,7 @@ from .const import (
     CONF_DEMAND_CURRENT,
     CONF_DEMAND_KWH_PER_PERSON,
     CONF_DEMAND_KWH_PER_UNIT,
+    CONF_DEMAND_MIN_HOURS,
     CONF_DEMAND_PERSONS,
     CONF_DEMAND_TARGET,
     CONF_POWER_KW,
@@ -219,15 +220,19 @@ class EnergistyringCoordinator:
     def _demand_config(data: dict[str, Any]) -> dict[str, Any]:
         """Behovsberegningen, om den er satt opp.
 
-        De to leddene settes opp hver for seg. Reserven trenger bare belegget,
-        og virker derfor uten noen sensor montert — det er den vanlige veien
-        inn. Etterslepet krever både mål og måling; mangler det ene, er det
-        ingenting å regne på, og leddet utelates helt heller enn å gjette.
+        Leddene settes opp hver for seg. Vedlikeholdet er bare et gulv og
+        trenger ingenting. Reserven trenger bare belegget, og virker derfor
+        uten noen sensor montert — det er den vanlige veien inn. Etterslepet
+        krever både SP og MV; mangler det ene, er det ingenting å regne på,
+        og leddet utelates helt heller enn å gjette.
 
         Effekten hentes fra lastens eget anslag. Den står der allerede, og to
         steder å stille samme tall er ett for mye.
         """
         demand: dict[str, Any] = {}
+
+        if data.get(CONF_DEMAND_MIN_HOURS):
+            demand["min_hours"] = data[CONF_DEMAND_MIN_HOURS]
 
         if data.get(CONF_DEMAND_PERSONS):
             demand["persons_entity"] = data[CONF_DEMAND_PERSONS]

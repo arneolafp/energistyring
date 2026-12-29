@@ -248,7 +248,8 @@ class SchedulePlanSensor(EnergistyringEntity, SensorEntity):
         # Nærmeste vindu som ennå ikke har begynt, på tvers av lastene. Det
         # er svaret på «når går den i natt?», som er spørsmålet folk faktisk
         # stiller en planlegger.
-        now = dt_util.as_local(dt_util.utcnow()).isoformat()
+        now_dt = dt_util.as_local(dt_util.utcnow())
+        now = now_dt.isoformat()
         kommende = sorted(
             (w["start"], row["name"], w["label"])
             for row in rows
@@ -261,7 +262,10 @@ class SchedulePlanSensor(EnergistyringEntity, SensorEntity):
             "overruled": [row["name"] for row in rows if row["overruled"]],
         }
         if engine is not None:
-            attrs["price_now"] = engine.current_price
+            # Totalprisen er den planen rangerer etter; spotprisen vises
+            # ved siden av, så forskjellen er til å se.
+            attrs["price_now"] = engine.total_price_at(now_dt)
+            attrs["spot_now"] = engine.current_price
             attrs["tomorrow_available"] = engine.tomorrow_available
         if kommende:
             start, name, label = kommende[0]

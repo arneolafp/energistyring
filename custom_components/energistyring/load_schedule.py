@@ -51,6 +51,13 @@ class AutoCalcConfig:
     **Reserven** er energien som vil bli brukt før neste oppvarming, og den
     følger antall personer. En tom hytte tapper ikke varmtvann.
 
+    **Vedlikeholdet** er et gulv: timene lasten skal gå uansett, også når
+    hytta er tom. Det står i stedet for etterslepet så lenge ingen sensor
+    måler tanken. En kald tank ved ankomst betyr at hele oppvarmingen kommer
+    som én topp oppå romvarmen, og at vannet ikke rekker å bli varmt på en
+    helgetur. Gulvet erstatter ikke reserven, det ligger under den: er det
+    folk der, er reserven allerede større. Settes gulvet til 0, er det borte.
+
     Er bare reserven satt opp, virker modellen uten noen sensor montert. Det
     er den vanlige veien inn: belegget vet man, temperaturen i tanken må
     måles.
@@ -72,6 +79,9 @@ class AutoCalcConfig:
     # Reserven
     persons_entity: str = ""
     kwh_per_person: float | str = 0.0
+
+    # Vedlikeholdet
+    min_hours: float | str = 0.0
 
     power_kw: float | str = 0.0
 
@@ -106,6 +116,7 @@ class ScheduledLoad:
                 unit_type=ac.get("unit_type", "absolute"),
                 persons_entity=ac.get("persons_entity", ""),
                 kwh_per_person=ac.get("kwh_per_person", 0.0),
+                min_hours=ac.get("min_hours", 0.0),
             )
 
         self.schedule: list[PriceSlot] = []
@@ -197,11 +208,15 @@ class ScheduledLoad:
         return persons * self._resolve(ac.kwh_per_person)
 
     def _calculate_hours(self) -> float:
-        """Timebehovet: etterslepet pluss reserven, delt på effekten."""
+        """Timebehovet, men aldri under vedlikeholdet."""
         ac = self._auto_calc
         if not ac:
             return 0.0
 
+        return max(self._demand_hours(ac), self._resolve(ac.min_hours))
+
+    def _demand_hours(self, ac: AutoCalcConfig) -> float:
+        """Timene etterslepet og reserven ber om, uten gulvet."""
         power = self._resolve(ac.power_kw)
         if power <= 0:
             return 0.0
@@ -263,15 +278,19 @@ class ScheduledLoad:
         if self.hours_needed <= 0:
             return False
 
-        if not any(slot.is_current(now) for slot in self.schedule):
+        current = next((s for s in self.schedule if s.is_current(now)), None)
+        if current is None:
             return False
 
+        # Taket måles mot intervallets egen pris — den planen valgte etter,
+        # og den har nettleddet med. Spotprisen alene ville sluppet igjennom
+        # timer som koster mer enn taket når regninga kommer.
         cap = self.max_price
-        if cap > 0 and self._price_engine.current_price > cap:
+        if cap > 0 and current.price > cap:
             log.info(
                 "Energistyring: %s står over, pris %.3f over tak %.3f",
                 self.name,
-                self._price_engine.current_price,
+                current.price,
                 cap,
             )
             return False

@@ -27,6 +27,7 @@ from .const import (
     CONF_DEMAND_CURRENT,
     CONF_DEMAND_KWH_PER_PERSON,
     CONF_DEMAND_KWH_PER_UNIT,
+    CONF_DEMAND_MIN_HOURS,
     CONF_DEMAND_PERSONS,
     CONF_DEMAND_TARGET,
     CONF_HOURS_ENTITY,
@@ -200,6 +201,12 @@ def _switch_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
                 description=_prefill(CONF_SCHEDULE_ENABLED_ENTITY, d),
             ): selector.EntitySelector(
                 selector.EntitySelectorConfig(domain="input_boolean")
+            ),
+            vol.Optional(
+                CONF_DEMAND_MIN_HOURS,
+                description=_prefill(CONF_DEMAND_MIN_HOURS, d),
+            ): selector.EntitySelector(
+                selector.EntitySelectorConfig(domain="input_number")
             ),
             vol.Optional(
                 CONF_DEMAND_PERSONS, description=_prefill(CONF_DEMAND_PERSONS, d)
@@ -457,6 +464,7 @@ class LoadSubentryFlowHandler(ConfigSubentryFlow):
             CONF_HOURS_ENTITY,
             CONF_MAX_PRICE_ENTITY,
             CONF_SCHEDULE_ENABLED_ENTITY,
+            CONF_DEMAND_MIN_HOURS,
             CONF_DEMAND_PERSONS,
             CONF_DEMAND_KWH_PER_PERSON,
             CONF_DEMAND_TARGET,
@@ -485,6 +493,7 @@ class LoadSubentryFlowHandler(ConfigSubentryFlow):
             CONF_HOURS_ENTITY,
             CONF_MAX_PRICE_ENTITY,
             CONF_SCHEDULE_ENABLED_ENTITY,
+            CONF_DEMAND_MIN_HOURS,
             CONF_DEMAND_PERSONS,
             CONF_DEMAND_KWH_PER_PERSON,
             CONF_DEMAND_TARGET,

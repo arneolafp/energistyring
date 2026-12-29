@@ -40,6 +40,7 @@ CONF_DEMAND_TARGET = "demand_target_entity"
 CONF_DEMAND_CURRENT = "demand_current_entity"
 CONF_DEMAND_KWH_PER_UNIT = "demand_kwh_per_unit_entity"
 CONF_DEMAND_PERSONS = "demand_persons_entity"
+CONF_DEMAND_MIN_HOURS = "demand_min_hours_entity"
 CONF_DEMAND_KWH_PER_PERSON = "demand_kwh_per_person_entity"
 
 DEFAULT_PRIORITY = 50

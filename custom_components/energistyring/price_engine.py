@@ -251,6 +251,18 @@ class PriceEngine:
         except (ValueError, TypeError):
             return UNKNOWN_PRICE
 
+    def total_price_at(self, moment: datetime) -> float:
+        """Spotprisen pluss nettleddet: samme valuta som intervallene.
+
+        ``current_price`` er børsen alene. Et pristak og et prisintervall
+        må måles mot det samme, ellers sammenlignes kroner med kroner som
+        ikke er de samme kronene.
+        """
+        spot = self.current_price
+        if spot == UNKNOWN_PRICE or self._tariff is None:
+            return spot
+        return spot + self._tariff.rate_at(moment)
+
     @property
     def average_price(self) -> float:
         try:

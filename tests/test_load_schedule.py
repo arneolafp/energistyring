@@ -135,13 +135,41 @@ class TestManagedLoad:
         mock_app.get_state = MagicMock(side_effect=lambda e, **kw: state_map.get(e, "unknown"))
 
         load = ScheduledLoad(mock_app, mock_price_engine, vvb_config)
-        mock_price_engine.current_price = 1.40  # Above cap
 
+        # Intervallets egen pris er over taket.
         load.schedule = [
-            PriceSlot(1.3, datetime(2026, 3, 22, 2, tzinfo=TZ), datetime(2026, 3, 22, 3, tzinfo=TZ)),
+            PriceSlot(1.40, datetime(2026, 3, 22, 2, tzinfo=TZ), datetime(2026, 3, 22, 3, tzinfo=TZ)),
         ]
         now = datetime(2026, 3, 22, 2, 30, tzinfo=TZ)
         assert not load.should_be_on(now)  # Blocked by price cap
+
+    def test_taket_maaler_mot_totalprisen_ikke_mot_spot(
+        self, mock_app, mock_price_engine, vvb_config
+    ):
+        """Taket er kroner på regninga, ikke kroner på børsen.
+
+        Intervallet koster 1,40 med nettleddet på (1,086 i spot pluss
+        nattsatsen 0,314). Spotprisen alene ligger under taket, så den gamle
+        sammenligningen slapp timen igjennom — og lasten gikk i en time som
+        var dyrere enn taket brukeren satte.
+        """
+        state_map = {
+            "input_number.vvb_timer_behov": "4",
+            "input_number.vvb_deadline": "6",
+            "input_number.vvb_makspris": "1.35",
+            "input_boolean.spotpris_vvb_aktiv": "on",
+            "switch.vvb": "off",
+        }
+        mock_app.get_state = MagicMock(side_effect=lambda e, **kw: state_map.get(e, "unknown"))
+
+        load = ScheduledLoad(mock_app, mock_price_engine, vvb_config)
+        mock_price_engine.current_price = 1.086  # under taket, isolert sett
+
+        load.schedule = [
+            PriceSlot(1.40, datetime(2026, 3, 22, 2, tzinfo=TZ), datetime(2026, 3, 22, 3, tzinfo=TZ)),
+        ]
+        now = datetime(2026, 3, 22, 2, 30, tzinfo=TZ)
+        assert not load.should_be_on(now)
 
     def test_submit_ber_om_paa_i_et_planlagt_intervall(
         self, mock_app, mock_price_engine, vvb_config
@@ -291,7 +319,7 @@ class TestAutoCalc:
 
     def test_absolute_based(self, mock_app, mock_price_engine):
         state_map = {
-            "input_number.vvb_maal_temp": "65",
+            "input_number.vvb_sp": "65",
             "sensor.vvb_temperatur": "40",
             "input_number.vvb_timer_behov": "0",
             "input_number.vvb_deadline": "6",
@@ -307,7 +335,7 @@ class TestAutoCalc:
             "deadline_entity": "input_number.vvb_deadline",
             "enabled_entity": "input_boolean.spotpris_vvb_aktiv",
             "auto_calc": {
-                "target_entity": "input_number.vvb_maal_temp",
+                "target_entity": "input_number.vvb_sp",
                 "current_entity": "sensor.vvb_temperatur",
                 "power_kw": 2.0,
                 "kwh_per_unit": 0.15,
@@ -461,6 +489,95 @@ class TestBehovsmodellen:
         # 4 x 2,0 = 8 kWh; 8 / 1,95 = 4,10 t → opp til 4,25
         assert load.hours_needed == 4.25
 
+    def test_vedlikehold_holder_tanken_naar_hytta_er_tom(
+        self, mock_app, mock_price_engine
+    ):
+        """Gulvet, som står i stedet for etterslepet til MV er montert.
+
+        Uten det går tanken kald mens hytta står tom, og hele oppvarmingen
+        kommer som én topp ved ankomst — oppå romvarmen.
+        """
+        load = self._load(
+            mock_app,
+            mock_price_engine,
+            {
+                "power_kw": 1.95,
+                "persons_entity": "input_number.hytta_antall_personer",
+                "kwh_per_person": 2.0,
+                "min_hours": 1.5,
+            },
+            {"input_number.hytta_antall_personer": "0"},
+        )
+        assert load.hours_needed == 1.5
+
+    def test_vedlikehold_stabler_seg_ikke_oppa_reserven(
+        self, mock_app, mock_price_engine
+    ):
+        """Et gulv, ikke et tillegg. Er det folk der, dekker reserven alt."""
+        load = self._load(
+            mock_app,
+            mock_price_engine,
+            {
+                "power_kw": 1.95,
+                "persons_entity": "input_number.hytta_antall_personer",
+                "kwh_per_person": 2.0,
+                "min_hours": 1.5,
+            },
+            {"input_number.hytta_antall_personer": "4"},
+        )
+        assert load.hours_needed == 4.25
+
+    def test_vedlikehold_loefter_et_for_lite_behov(
+        self, mock_app, mock_price_engine
+    ):
+        """Én person ber om 1,25 t. Gulvet på 2 t vinner."""
+        load = self._load(
+            mock_app,
+            mock_price_engine,
+            {
+                "power_kw": 1.95,
+                "persons_entity": "input_number.hytta_antall_personer",
+                "kwh_per_person": 2.0,
+                "min_hours": 2.0,
+            },
+            {"input_number.hytta_antall_personer": "1"},
+        )
+        assert load.hours_needed == 2.0
+
+    def test_vedlikehold_pensjoneres_med_null(self, mock_app, mock_price_engine):
+        """Når MV er montert settes gulvet til 0, og det er borte."""
+        load = self._load(
+            mock_app,
+            mock_price_engine,
+            {
+                "power_kw": 1.95,
+                "persons_entity": "input_number.hytta_antall_personer",
+                "kwh_per_person": 2.0,
+                "min_hours": 0,
+            },
+            {"input_number.hytta_antall_personer": "0"},
+        )
+        assert load.hours_needed == 0
+
+    def test_vedlikehold_kan_komme_fra_en_hjelper(
+        self, mock_app, mock_price_engine
+    ):
+        load = self._load(
+            mock_app,
+            mock_price_engine,
+            {
+                "power_kw": 1.95,
+                "persons_entity": "input_number.hytta_antall_personer",
+                "kwh_per_person": 2.0,
+                "min_hours": "input_number.vvb_vedlikehold_timer",
+            },
+            {
+                "input_number.hytta_antall_personer": "0",
+                "input_number.vvb_vedlikehold_timer": "1.25",
+            },
+        )
+        assert load.hours_needed == 1.25
+
     def test_tom_hytte_trenger_ingenting(self, mock_app, mock_price_engine):
         load = self._load(
             mock_app,
@@ -479,7 +596,7 @@ class TestBehovsmodellen:
             mock_app,
             mock_price_engine,
             {
-                "target_entity": "input_number.vvb_maal_temp",
+                "target_entity": "input_number.vvb_sp",
                 "current_entity": "sensor.vvb_temperatur",
                 "kwh_per_unit": 0.23,
                 "power_kw": 1.95,
@@ -487,7 +604,7 @@ class TestBehovsmodellen:
                 "kwh_per_person": 2.0,
             },
             {
-                "input_number.vvb_maal_temp": "65",
+                "input_number.vvb_sp": "65",
                 "sensor.vvb_temperatur": "50",
                 "input_number.hytta_antall_personer": "2",
             },
@@ -506,7 +623,7 @@ class TestBehovsmodellen:
             mock_app,
             mock_price_engine,
             {
-                "target_entity": "input_number.vvb_maal_temp",
+                "target_entity": "input_number.vvb_sp",
                 "current_entity": "sensor.vvb_temperatur",
                 "kwh_per_unit": 0.23,
                 "power_kw": 1.95,
@@ -514,7 +631,7 @@ class TestBehovsmodellen:
                 "kwh_per_person": 2.0,
             },
             {
-                "input_number.vvb_maal_temp": "65",
+                "input_number.vvb_sp": "65",
                 "sensor.vvb_temperatur": "67",
                 "input_number.hytta_antall_personer": "4",
             },
@@ -551,12 +668,12 @@ class TestBehovsmodellen:
             mock_app,
             mock_price_engine,
             {
-                "target_entity": "input_number.vvb_maal_temp",
+                "target_entity": "input_number.vvb_sp",
                 "current_entity": "sensor.vvb_temperatur",
                 "kwh_per_unit": 0.23,
                 "power_kw": 1.95,
             },
-            {"input_number.vvb_maal_temp": "65"},
+            {"input_number.vvb_sp": "65"},
         )
         assert load.hours_needed < 7.0, (
             "en død sensor må ikke leses som 0 grader i tanken"
