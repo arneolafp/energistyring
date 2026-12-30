@@ -163,6 +163,17 @@ måned og rammes ikke.
 Svikter hentingen, står nettselskapets egen feilmelding i attributtet
 `sources`, ordrett.
 
+**Historikken lagres som langtidsstatistikk.** Første gang hentes timene
+tilbake til kundeforholdet begynte — tidspunktet står i svaret fra
+nettselskapet, så ingenting gjettes — men aldri lenger enn tre år. Etterpå
+legges bare nye timer til. Statistikken heter `energistyring:elvia_consumption`
+og kan brukes i statistikk-grafer og i energipanelet. Vanlig historikk i Home
+Assistant slettes etter ti dager; denne blir stående.
+
+Ferske timer nettselskapet ikke har kvalitetssikret holdes tilbake til de er
+det, i opptil sju døgn. Statistikken er en løpende sum, og en rad som er
+skrevet kan ikke rettes uten å forskyve alt etter den.
+
 Et nytt nettselskap er én funksjon i `grid_providers.py`: gitt token og
 tidsrom, lever timene som (starttid, kWh). Resten er felles.
 

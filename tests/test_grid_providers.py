@@ -6,8 +6,14 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from energistyring_grid_providers import (
     ELVIA_URL,
+    MAX_HISTORY_DAYS,
     PROVIDERS,
     ProviderError,
+    chunks,
+    history_start,
+    hold_back_from,
+    parse_elvia_unverified,
+    statistic_rows,
     fetch_elvia,
     parse_elvia_contract_start,
     parse_elvia_hours,
@@ -147,7 +153,7 @@ class TestElviaHenting:
             "EndTime": "2026-12-30T14:00:00+01:00",
         }
         assert headers == {"Authorization": "Bearer hemmelig"}
-        assert len(hours) == 1
+        assert len(hours.hours) == 1
 
     def test_maalepunkt_sendes_med_naar_det_er_oppgitt(self):
         session = _Session(_Response(200, _payload(_row(18, 5.1))))
@@ -188,7 +194,7 @@ class TestElviaHenting:
             "2026-12-30T13:00:00+01:00",
             "2026-12-12T00:00:00+01:00",
         ]
-        assert [kwh for _, kwh in hours] == [5.1]
+        assert [kwh for _, kwh in hours.hours] == [5.1]
 
     def test_galt_token_proever_ikke_paa_nytt(self):
         session = _Session(_Response(401, text="Unauthorized"))
@@ -210,3 +216,103 @@ class TestElviaHenting:
 def test_elvia_er_registrert():
     assert PROVIDERS["elvia"].name == "Elvia"
     assert PROVIDERS["elvia"].fetch is fetch_elvia
+
+
+class TestSvaretSomHelhet:
+    def test_kontraktstart_og_ukvalitetssikrede_timer_foelger_med(self):
+        payload = _payload(_row(18, 5.1), _row(19, 4.2, verified=False))
+        payload["meteringpoints"][0]["customerContract"] = {
+            "startTime": "2025-04-14T00:00:00+02:00"
+        }
+        session = _Session(_Response(200, payload))
+
+        data = _fetch(session)
+
+        assert data.available_from == datetime(
+            2025, 4, 14, tzinfo=timezone(timedelta(hours=2))
+        )
+        assert data.unverified == (datetime(2026, 12, 10, 19, tzinfo=TZ),)
+
+    def test_kvalitetssikrede_timer_er_ikke_paa_lista(self):
+        assert parse_elvia_unverified(_payload(_row(18, 5.1, verified=True))) == ()
+
+
+class TestHistorikken:
+    NOW = datetime(2026, 12, 30, 14, tzinfo=TZ)
+
+    def _hours(self, *pairs):
+        return [(datetime(2026, 12, 10, h, tzinfo=TZ), kwh) for h, kwh in pairs]
+
+    def test_hentes_fra_kundeforholdet_begynte(self):
+        start = datetime(2025, 4, 14, tzinfo=timezone(timedelta(hours=2)))
+
+        assert history_start(start, self.NOW) == start
+
+    def test_aldri_lenger_tilbake_enn_nettselskapet_tillater(self):
+        start = datetime(2015, 1, 1, tzinfo=TZ)
+
+        assert history_start(start, self.NOW) == self.NOW - timedelta(
+            days=MAX_HISTORY_DAYS
+        )
+
+    def test_uten_kjent_start_gjettes_det_ikke(self):
+        assert history_start(None, self.NOW) is None
+
+    def test_tidsrommet_deles_i_biter_paa_hoeyst_ett_aar(self):
+        start = datetime(2025, 4, 14, tzinfo=TZ)
+        end = datetime(2026, 12, 1, tzinfo=TZ)
+
+        pieces = chunks(start, end)
+
+        assert len(pieces) == 2
+        assert pieces[0][0] == start and pieces[-1][1] == end
+        assert pieces[0][1] == pieces[1][0]
+        assert all(stop - begin <= timedelta(days=365) for begin, stop in pieces)
+
+    def test_radene_baerer_en_loepende_sum(self):
+        rows = statistic_rows(self._hours((18, 2.0), (19, 3.0)), None, 0.0)
+
+        assert [(kwh, total) for _, kwh, total in rows] == [(2.0, 2.0), (3.0, 5.0)]
+
+    def test_summen_fortsetter_der_den_slapp(self):
+        after = datetime(2026, 12, 10, 18, tzinfo=TZ)
+
+        rows = statistic_rows(self._hours((18, 2.0), (19, 3.0)), after, 100.0)
+
+        assert [(kwh, total) for _, kwh, total in rows] == [(3.0, 103.0)]
+
+    def test_samme_time_to_ganger_telles_en_gang(self):
+        """Månedens timer og en eldre bit kan overlappe i skjøten."""
+        rows = statistic_rows(self._hours((18, 2.0), (18, 2.0), (19, 3.0)), None, 0.0)
+
+        assert rows[-1][2] == 5.0
+
+    def test_radene_sorteres_uansett_rekkefoelge_inn(self):
+        rows = statistic_rows(self._hours((19, 3.0), (18, 2.0)), None, 0.0)
+
+        assert [kwh for _, kwh, _ in rows] == [2.0, 3.0]
+
+    def test_stopper_foer_foerste_ferske_ukvalitetssikrede_time(self):
+        hold = datetime(2026, 12, 10, 19, tzinfo=TZ)
+
+        rows = statistic_rows(
+            self._hours((18, 2.0), (19, 3.0), (20, 4.0)), None, 0.0, hold
+        )
+
+        assert [kwh for _, kwh, _ in rows] == [2.0]
+
+    def test_ferske_ukvalitetssikrede_timer_holdes_tilbake(self):
+        fresh = datetime(2026, 12, 29, 10, tzinfo=TZ)
+
+        assert hold_back_from((fresh,), self.NOW) == fresh
+
+    def test_gamle_ukvalitetssikrede_timer_stopper_ikke_historikken(self):
+        """En time som aldri blir kvalitetssikret skal ikke fryse alt."""
+        old = datetime(2025, 6, 1, 10, tzinfo=TZ)
+
+        assert hold_back_from((old,), self.NOW) is None
+
+    def test_timer_som_ikke_starter_paa_hel_time_tas_ikke(self):
+        odd = [(datetime(2026, 12, 10, 18, 30, tzinfo=TZ), 2.0)]
+
+        assert statistic_rows(odd, None, 0.0) == []

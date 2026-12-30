@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import datetime, timedelta
 from typing import Any
@@ -57,7 +58,11 @@ from .const import (
 from .datasources import ROLE_GRID, Reading, absorb_readings, import_sources
 from .ha_adapter import HomeAssistantAdapter
 from .grid_providers import PROVIDERS
-from .history_import import async_read_provider, async_read_source
+from .history_import import (
+    async_read_provider,
+    async_read_source,
+    async_store_grid_history,
+)
 from .metering import (
     MIN_LIMIT,
     STEP_AUTO,
@@ -127,6 +132,9 @@ class EnergistyringCoordinator:
         )
         self._grid_token: str = options.get(CONF_GRID_TOKEN, "")
         self._grid_metering_point: str | None = options.get(CONF_GRID_METERING_POINT)
+        # Én henting av gangen. Statistikken er en løpende sum, og to
+        # hentinger oppå hverandre ville lagt de samme timene til to ganger.
+        self._import_lock = asyncio.Lock()
 
         # Utetemperaturen: målt nå, og værentiteten som gir prognosen. Lest
         # inn her, men ingen regner på dem ennå — behov og virkningsgrad
@@ -377,9 +385,14 @@ class EnergistyringCoordinator:
         venting imellom. Ellers kunne sensoren rukket å publisere tilstanden
         midt i — egen måler tatt inn, nettselskapets retting ennå ikke.
         """
+        async with self._import_lock:
+            await self._async_import_sources()
+
+    async def _async_import_sources(self) -> None:
         now = dt_util.as_local(dt_util.utcnow())
         readings: list[Reading] = []
         failed: list[dict[str, Any]] = []
+        grid_data = None
 
         for source in self.import_sources:
             try:
@@ -395,15 +408,14 @@ class EnergistyringCoordinator:
         if self.grid_provider:
             name = f"{PROVIDERS[self.grid_provider].name} (API)"
             try:
-                readings.append(
-                    await async_read_provider(
-                        self.hass,
-                        self.grid_provider,
-                        self._grid_token,
-                        self._grid_metering_point,
-                        now,
-                    )
+                reading, grid_data = await async_read_provider(
+                    self.hass,
+                    self.grid_provider,
+                    self._grid_token,
+                    self._grid_metering_point,
+                    now,
                 )
+                readings.append(reading)
             except Exception as err:  # noqa: BLE001 - nettet kan være nede
                 # Meldingen logges og publiseres slik den kom. En 401 fra
                 # nettselskapet betyr ikke alltid feil token, og det er bare
@@ -423,6 +435,25 @@ class EnergistyringCoordinator:
             }
             for r in readings
         ] + failed
+
+        # Historikken lagres etter at effektleddet er tatt inn, og svikter
+        # for seg: en feil her skal ikke koste grunnlaget for måneden.
+        if grid_data is not None:
+            try:
+                history = await async_store_grid_history(
+                    self.hass,
+                    self.grid_provider,
+                    self._grid_token,
+                    self._grid_metering_point,
+                    grid_data,
+                    now,
+                )
+            except Exception as err:  # noqa: BLE001
+                _LOGGER.warning(
+                    "Energistyring: klarte ikke å lagre historikken: %s", err
+                )
+                history = {"error": str(err) or type(err).__name__}
+            self.last_import[len(readings) - 1]["history"] = history
         self.refresh()
 
     @callback
