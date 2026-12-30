@@ -98,6 +98,9 @@ class ScheduledLoad:
         self._app = app
         self._price_engine = price_engine
         self.name: str = config["name"]
+        # Effekten lasten trekker når den går. Det er den som opptar plass i
+        # effektbudsjettet; 0 betyr at lasten ikke teller der.
+        self.power_kw: float = float(config.get("power_kw") or 0.0)
         self.switch_entity: str = config["switch"]
         self._hours_needed_entity: str = config["hours_needed_entity"]
         self._deadline_entity: str = config["deadline_entity"]
@@ -123,6 +126,8 @@ class ScheduledLoad:
         # Fristen og kvoten slik siste plan så dem. Til statusen.
         self.deadline: datetime | None = None
         self.quota_hours: float = 0.0
+        # Intervaller planen måtte ta selv om budsjettet var brukt opp.
+        self.over_budget_slots: int = 0
 
     # -- det som leses ---------------------------------------------------
 
@@ -301,13 +306,31 @@ class ScheduledLoad:
 
     # -- planen ----------------------------------------------------------
 
+    def slack_hours(self, now: datetime) -> float:
+        """Hvor mye tid lasten har til overs før fristen. Uendelig uten behov."""
+        hours = self.hours_needed
+        deadline = self.get_deadline(now)
+        if hours <= 0 or deadline is None:
+            return float("inf")
+        return (deadline - now).total_seconds() / 3600.0 - hours
+
     def update_schedule(
-        self, now: datetime, all_slots: list[PriceSlot] | None = None
+        self,
+        now: datetime,
+        all_slots: list[PriceSlot] | None = None,
+        occupied: dict[datetime, float] | None = None,
+        budget_kw: float | None = None,
     ) -> None:
-        """Regn ut hvilke intervaller lasten skal gå i."""
+        """Regn ut hvilke intervaller lasten skal gå i.
+
+        Med `occupied` og `budget_kw` planlegges lasten inn i det som er
+        igjen av effekten: intervaller der andre planlagte laster alt har
+        brukt opp budsjettet, velges sist. Se `plan_loads`.
+        """
         hours = self.hours_needed
         self.deadline = self.get_deadline(now)
         self.quota_hours = 0.0
+        self.over_budget_slots = 0
         if hours <= 0:
             self.schedule = []
             return
@@ -336,8 +359,27 @@ class ScheduledLoad:
         slot_duration_hours = available[0].duration_minutes / 60.0
         slots_needed = ceil(hours / slot_duration_hours) if slot_duration_hours else 0
 
-        # Allerede sortert billigste først.
-        self.schedule = available[:slots_needed]
+        # Allerede sortert billigste først. Med et budsjett kommer de
+        # intervallene det er plass i først, fortsatt billigste først.
+        # **Fristen går foran budsjettet:** rekker ikke de ledige til, tas de
+        # fulle også. En bereder skal ikke bli kald fordi en lader sto i
+        # veien — da er det vakten som får rydde i timen, slik den gjorde før.
+        if occupied is not None and budget_kw is not None and self.power_kw > 0:
+            room = [
+                s for s in available
+                if occupied.get(s.start, 0.0) + self.power_kw <= budget_kw + 1e-9
+            ]
+            fits = {s.start for s in room}
+            full = [s for s in available if s.start not in fits]
+            chosen = (room + full)[:slots_needed]
+            self.over_budget_slots = sum(1 for s in chosen if s.start not in fits)
+            self.schedule = chosen
+        else:
+            self.schedule = available[:slots_needed]
+
+        if occupied is not None:
+            for s in self.schedule:
+                occupied[s.start] = occupied.get(s.start, 0.0) + self.power_kw
 
         log.debug(
             "Energistyring: %s trenger %.2f t (%d intervaller) innen %s, fikk %d av %d",
@@ -448,6 +490,10 @@ class ScheduledLoad:
             # Timene planen la ut nå. Lavere enn behovet når fristen ligger
             # bak de kjente prisene, og resten venter.
             "planned_hours": round(self.quota_hours, 2),
+            "power_kw": self.power_kw,
+            # Intervaller tatt selv om effektbudsjettet var fullt, fordi
+            # fristen ellers ikke ville holdt.
+            "over_budget_slots": self.over_budget_slots,
             "max_price": self.max_price,
             "scheduled_slots": len(self.schedule),
             "windows": self.windows(),
@@ -472,3 +518,35 @@ def _vindu(start, slutt, priser: list[float]) -> dict:
         "min_price": round(min(priser), 4),
         "max_price": round(max(priser), 4),
     }
+
+
+def plan_loads(
+    loads: list[ScheduledLoad],
+    now: datetime,
+    all_slots: list[PriceSlot] | None = None,
+    budget_kw: float | None = None,
+) -> dict[datetime, float]:
+    """Planlegg lastene sammen, innenfor ett effektbudsjett.
+
+    Hver last for seg velger de billigste intervallene, og da velger alle de
+    samme. Berederen og laderen havner oppå hverandre i nattens billigste
+    time, og vakten må kutte en av dem — og det er berederen, som da ikke
+    får timene sine. Planen var aldri gjennomførbar.
+
+    Her deler de på effekten. Budsjettet er hva de planlagte lastene kan
+    trekke til sammen i ett intervall. Lastene tar plass etter tur, og hver
+    velger sine billigste blant intervallene det fortsatt er plass i.
+
+    **Den med minst tid til overs velger først.** En last med frist i morgen
+    tidlig har få intervaller å velge blant; en med fire døgn på seg kan
+    flytte seg nesten hvor som helst. Motsatt rekkefølge ville latt den
+    fleksible ta de timene den andre ikke kan være foruten.
+
+    Uten budsjett (None) planlegges hver last for seg, som før. Returnerer
+    planlagt effekt per intervall, til innsyn.
+    """
+    occupied: dict[datetime, float] = {}
+    order = sorted(loads, key=lambda load: load.slack_hours(now))
+    for load in order:
+        load.update_schedule(now, all_slots, occupied, budget_kw)
+    return occupied

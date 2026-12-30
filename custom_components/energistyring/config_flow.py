@@ -50,6 +50,7 @@ from .const import (
     CONF_OUTDOOR_TEMP,
     CONF_WEATHER,
     CONF_MIN_SHED,
+    CONF_PLAN_RESERVE,
     CONF_POWER_SOURCE,
     CONF_RESTORE_MARGIN,
     CONF_SETTLE,
@@ -406,6 +407,9 @@ def _settings_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
             vol.Required(
                 CONF_SETTLE, default=d.get(CONF_SETTLE, DEFAULT_SETTLE)
             ): _box(0, 600, 10),
+            vol.Required(
+                CONF_PLAN_RESERVE, default=d.get(CONF_PLAN_RESERVE, 0.0)
+            ): _box(0, 25, 0.1),
         }
     )
 

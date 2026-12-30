@@ -44,6 +44,7 @@ from .const import (
     CONF_INTERVAL,
     CONF_MARGIN,
     CONF_MIN_SHED,
+    CONF_PLAN_RESERVE,
     CONF_POWER_SOURCE,
     CONF_RESTORE_MARGIN,
     CONF_SETTLE,
@@ -77,7 +78,7 @@ from .metering import (
     resolve_limit,
 )
 from .load_resolver import LoadResolution, LoadResolver
-from .load_schedule import ScheduledLoad
+from .load_schedule import ScheduledLoad, plan_loads
 from .load_writer import LoadWriter
 from .price_engine import GridTariff, PriceEngine
 from .peak_guard import PeakGuard
@@ -164,6 +165,8 @@ class EnergistyringCoordinator:
             else None
         )
         self.scheduled_loads: list[ScheduledLoad] = self._build_scheduled_loads()
+        self.plan_budget_kw: float | None = None
+        self.plan_occupied: dict[datetime, float] = {}
 
         self.guard = PeakGuard(
             self.adapter,
@@ -257,6 +260,7 @@ class EnergistyringCoordinator:
                 "hours_needed_entity": data.get(CONF_HOURS_ENTITY, ""),
                 "deadline_entity": deadline,
                 "max_price_entity": data.get(CONF_MAX_PRICE_ENTITY),
+                "power_kw": data.get(CONF_POWER_KW, 0.0),
                 "enabled_entity": data.get(CONF_SCHEDULE_ENABLED_ENTITY),
             }
             demand = self._demand_config(data)
@@ -310,9 +314,24 @@ class EnergistyringCoordinator:
         if not self.scheduled_loads:
             return
         all_slots = self.price_engine.get_all_slots()
+        self.plan_budget_kw = self._plan_budget()
+        self.plan_occupied = plan_loads(
+            self.scheduled_loads, now, all_slots, self.plan_budget_kw
+        )
         for load in self.scheduled_loads:
-            load.update_schedule(now, all_slots)
             load.submit(now, self.load_resolver)
+
+    def _plan_budget(self) -> float | None:
+        """Effekten de planlagte lastene har å dele på i ett intervall.
+
+        Grensen vakten holder timen under, minus det alt annet ventes å
+        trekke. Grensen er kWh i timen, som er det samme tallet som kW i
+        snitt. Uten en grense finnes det ikke noe budsjett.
+        """
+        if self.limit <= 0:
+            return None
+        reserve = float(self.entry.options.get(CONF_PLAN_RESERVE, 0.0) or 0.0)
+        return max(self.limit - reserve, 0.0)
 
     def _resolve_loads(self) -> dict[str, LoadResolution]:
         """Alle bryterlaster noen har en mening om.

@@ -298,6 +298,30 @@ om prisene senere i perioden. Er fristen passert, tømmes planen til du setter
 en ny. Attributtene `deadline` og `planned_hours` på plansensoren viser
 fristen og hvor mange timer som er lagt ut nå.
 
+#### Effektbudsjett
+
+Hver last for seg velger de billigste intervallene, og da velger alle de
+samme. Berederen og laderen havner oppå hverandre i nattens billigste time,
+og vakten må kutte en av dem.
+
+Planleggeren lar dem derfor dele på effekten. Budsjettet er grensen vakten
+holder timen under, minus **forventet øvrig forbruk** (under Vakten i
+innstillingene) — det romvarmen og resten ventes å trekke. Det som er igjen
+er hva de planlagte lastene kan trekke til sammen i ett intervall.
+
+Lastene tar plass etter tur, og hver velger sine billigste blant
+intervallene det fortsatt er plass i. Den med minst tid til overs velger
+først: en bereder med frist kl. 06 har få timer å velge blant, en lader med
+fire døgn på seg kan flytte seg.
+
+**Fristen går foran budsjettet.** Rekker ikke de ledige intervallene til, tas
+de fulle også, og `over_budget_slots` på lasten teller dem. Da er det vakten
+som rydder i timen, som før.
+
+Med 0 i forventet øvrig forbruk er hele grensen til fordeling, og budsjettet
+binder bare når lastene alene ville sprengt den. Plansensoren viser
+`budget_kw` og `peak_planned_kw`.
+
 #### Behov i stedet for et tall
 
 Timebehovet kan stilles for hånd, men det blir fort stående igjen fra forrige

@@ -6,7 +6,7 @@ from unittest.mock import MagicMock, call
 import pytest
 
 from energistyring_load_resolver import LoadResolver
-from energistyring_load_schedule import LAYER, ScheduledLoad
+from energistyring_load_schedule import LAYER, ScheduledLoad, plan_loads
 from energistyring_load_writer import LoadWriter
 from energistyring_price_engine import PriceEngine, PriceSlot
 
@@ -804,3 +804,136 @@ class TestFristMedDato:
 
         # 14 timer over 72, med 24 kjente: 14 * 24/72 = 4,67 → 5 intervaller
         assert len(load.schedule) == 5
+
+
+class TestEffektbudsjett:
+    """Lastene deler på effekten i stedet for å velge de samme timene."""
+
+    NOW = datetime(2026, 3, 21, 0, 0, tzinfo=TZ)
+
+    def _loads(self, vvb_hours="2", lader_hours="4", lader_frist="2026-03-22 00:00:00"):
+        app = MagicMock()
+        states = {
+            "input_number.vvb_timer": vvb_hours,
+            "input_number.vvb_deadline": "6",
+            "input_number.lader_timer": lader_hours,
+            "input_datetime.lader_frist": lader_frist,
+        }
+        app.get_state = MagicMock(side_effect=lambda e, **kw: states.get(e, "unknown"))
+        engine = MagicMock(spec=PriceEngine)
+        known = make_slots(SAMPLE_PRICES)
+        engine.get_available_slots = MagicMock(
+            side_effect=lambda n, d, s=None: sorted(
+                [slot for slot in known if slot.end > n and slot.start < d]
+            )
+        )
+        vvb = ScheduledLoad(app, engine, {
+            "name": "VVB", "switch": "switch.vvb", "power_kw": 2.0,
+            "hours_needed_entity": "input_number.vvb_timer",
+            "deadline_entity": "input_number.vvb_deadline",
+        })
+        lader = ScheduledLoad(app, engine, {
+            "name": "Lader", "switch": "switch.ladet", "power_kw": 1.4,
+            "hours_needed_entity": "input_number.lader_timer",
+            "deadline_entity": "input_datetime.lader_frist",
+        })
+        return vvb, lader
+
+    @staticmethod
+    def _starts(load):
+        return {s.start for s in load.schedule}
+
+    def test_uten_budsjett_velger_begge_de_samme_timene(self):
+        """Slik det var: med samme frist tar begge nattens billigste timer,
+        og havner oppå hverandre."""
+        vvb, lader = self._loads(lader_frist="2026-03-21 06:00:00", lader_hours="3")
+
+        occupied = plan_loads([vvb, lader], self.NOW)
+
+        assert self._starts(vvb) <= self._starts(lader)
+        assert max(occupied.values()) == pytest.approx(3.4)
+        assert vvb.over_budget_slots == 0 and lader.over_budget_slots == 0
+
+    def test_med_trangt_budsjett_faar_de_hver_sine_timer(self):
+        """3 kW rommer én av dem, ikke begge (2,0 + 1,4)."""
+        vvb, lader = self._loads(lader_frist="2026-03-21 06:00:00", lader_hours="3")
+
+        occupied = plan_loads([vvb, lader], self.NOW, budget_kw=3.0)
+
+        assert not (self._starts(vvb) & self._starts(lader))
+        assert max(occupied.values()) <= 3.0
+        assert len(vvb.schedule) == 2 and len(lader.schedule) == 3
+
+    def test_med_romslig_budsjett_endres_ingenting(self):
+        vvb, lader = self._loads(lader_frist="2026-03-21 06:00:00", lader_hours="3")
+        alene_vvb, alene_lader = self._loads(lader_frist="2026-03-21 06:00:00", lader_hours="3")
+        alene_vvb.update_schedule(self.NOW)
+        alene_lader.update_schedule(self.NOW)
+
+        plan_loads([vvb, lader], self.NOW, budget_kw=9.5)
+
+        assert self._starts(vvb) == self._starts(alene_vvb)
+        assert self._starts(lader) == self._starts(alene_lader)
+
+    def test_den_med_minst_tid_til_overs_velger_foerst(self):
+        """Berederen må være ferdig kl. 06 og har fire timer å gå på.
+        Laderen har hele døgnet. Berederen får de billigste timene før
+        06, uansett hvilken rekkefølge de står i."""
+        vvb, lader = self._loads()
+        alene, _ = self._loads()
+        alene.update_schedule(self.NOW)
+
+        plan_loads([lader, vvb], self.NOW, budget_kw=3.0)
+
+        assert self._starts(vvb) == self._starts(alene)
+        assert not (self._starts(vvb) & self._starts(lader))
+
+    def test_den_fleksible_flytter_seg_til_de_billigste_ledige(self):
+        vvb, lader = self._loads()
+
+        plan_loads([vvb, lader], self.NOW, budget_kw=3.0)
+
+        taken = self._starts(vvb)
+        free = [s for s in make_slots(SAMPLE_PRICES) if s.start not in taken]
+        cheapest_free = sorted(s.price for s in free)[:4]
+        assert sorted(s.price for s in lader.schedule) == cheapest_free
+
+    def test_fristen_gaar_foran_budsjettet(self):
+        """Seks timer før kl. 06, og begge trenger fem. Det går ikke uten
+        overlapp. Begge får timene sine, og overlappet telles."""
+        vvb, lader = self._loads(
+            vvb_hours="5", lader_hours="5", lader_frist="2026-03-21 06:00:00"
+        )
+
+        plan_loads([vvb, lader], self.NOW, budget_kw=3.0)
+
+        assert len(vvb.schedule) == 5 and len(lader.schedule) == 5
+        assert vvb.over_budget_slots + lader.over_budget_slots == 4
+
+    def test_en_last_uten_effekt_teller_ikke_i_budsjettet(self):
+        vvb, lader = self._loads(lader_frist="2026-03-21 06:00:00", lader_hours="3")
+        lader.power_kw = 0.0
+        alene, _ = self._loads()
+        alene.update_schedule(self.NOW)
+
+        plan_loads([vvb, lader], self.NOW, budget_kw=2.0)
+
+        assert self._starts(vvb) == self._starts(alene)
+        assert lader.over_budget_slots == 0
+
+    def test_en_last_uten_behov_tar_ingen_plass(self):
+        vvb, lader = self._loads(vvb_hours="0")
+
+        occupied = plan_loads([vvb, lader], self.NOW, budget_kw=3.0)
+
+        assert vvb.schedule == []
+        assert max(occupied.values()) == 1.4
+
+    def test_statusen_viser_effekt_og_overskridelser(self):
+        vvb, lader = self._loads()
+
+        plan_loads([vvb, lader], self.NOW, budget_kw=3.0)
+
+        status = vvb.get_status()
+        assert status["power_kw"] == 2.0
+        assert status["over_budget_slots"] == 0

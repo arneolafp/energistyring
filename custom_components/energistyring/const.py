@@ -60,6 +60,9 @@ CONF_SMOOTHING = "smoothing"
 CONF_RESTORE_MARGIN = "restore_margin"
 CONF_MIN_SHED = "min_shed"
 CONF_SETTLE = "settle"
+# Det alt annet enn de planlagte lastene ventes å trekke. Grensen minus dette
+# er effekten planleggeren har å fordele i hvert intervall. 0 = hele grensen.
+CONF_PLAN_RESERVE = "plan_reserve_kw"
 # Spotprisene planleggeren leser. Uten den er det ingen planlegging — og det
 # er en gyldig tilstand: vakten alene er en komplett installasjon.
 CONF_PRICE_ENTITY = "price_entity"

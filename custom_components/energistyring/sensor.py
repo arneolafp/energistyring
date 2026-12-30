@@ -267,6 +267,13 @@ class SchedulePlanSensor(EnergistyringEntity, SensorEntity):
             attrs["price_now"] = engine.total_price_at(now_dt)
             attrs["spot_now"] = engine.current_price
             attrs["tomorrow_available"] = engine.tomorrow_available
+        # Effektbudsjettet planen delte på, og den høyeste samlede planlagte
+        # effekten i noe intervall. Over budsjettet betyr at en frist gikk
+        # foran.
+        budget = getattr(self.coordinator, "plan_budget_kw", None)
+        occupied = getattr(self.coordinator, "plan_occupied", {}) or {}
+        attrs["budget_kw"] = round(budget, 2) if budget is not None else None
+        attrs["peak_planned_kw"] = round(max(occupied.values()), 2) if occupied else 0.0
         if kommende:
             start, name, label = kommende[0]
             attrs["next_start"] = start
