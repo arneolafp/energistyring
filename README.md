@@ -25,9 +25,10 @@ legges til — uten en config entry laster HA ingenting.
 
 - **En effektsensor fra måleren.** Vakten styrer etter denne. HAN-port via
   `amshan` er det vanlige.
-- **En energisensor med `state_class: total_increasing`** for `import_history`.
-  Enhver slik sensor har timesstatistikk i HA.
-- **En spotprissensor**, hvis du vil ha prisplanlegging. Valgfri — vakten alene
+- **En energisensor med `state_class: total_increasing`**, hvis du vil at
+  effektleddgrunnlaget skal hentes fra historikken. Valgfri. Enhver slik
+  sensor har timesstatistikk i HA.
+- **En prissensor**, hvis du vil ha prisplanlegging. Valgfri — vakten alene
   er en komplett installasjon.
 
 ## Oppsett
@@ -40,6 +41,18 @@ Laster som deler prioritet kuttes sammen.
 
 Skal en bryterlast i tillegg legges i døgnets billigste timer, se
 [Prisplanlegging](#prisplanlegging).
+
+Innstillingene har tre seksjoner:
+
+| Seksjon | Innhold |
+|---|---|
+| **Datagrunnlag** | Sensorene integrasjonen leser. Bare effektsensoren er påkrevd. |
+| **Nettleie** | Energileddet: dagsats, nattsats og når dagsatsen gjelder. |
+| **Vakten** | Intervall, glatting, hysterese, minste kuttid og pause. |
+
+Under Datagrunnlag ligger også målt utetemperatur og værvarsel (Met.no er
+standarden i HA). De leses inn, men brukes ikke i beregninger ennå — de er
+grunnlaget for behov og virkningsgrad i varmestyringen som kommer.
 
 **`switch.energistyring` defaulter til av.** Vakten måler og varsler, men rører
 ingen last før du armerer den.
@@ -95,72 +108,65 @@ den enkelte høyeste timen. Døgnregelen betyr at tre dyre timer samme kveld
 teller som én topp. Attributtene navngir de tellende døgnene med dato, time og
 kWh, så tallet kan kontrolleres mot fakturaen.
 
-Sensoren begynner tom. Tjenesten `energistyring.import_history` fyller den fra
-HA sin egen langtidsstatistikk:
+Sensoren begynner tom, men timesforbruket finnes allerede: enhver
+energisensor med `state_class: total_increasing` har langtidsstatistikk i HA,
+og den slettes ikke slik vanlig historikk gjør. Velg kildene under
+**Datagrunnlag**, så henter integrasjonen månedens døgntopper selv — ved
+oppstart, og ti over hver hele time. Ingen automasjon trengs.
 
-```yaml
-action: energistyring.import_history
-data:
-  energy_entity: sensor.cumulative_hourly_active_import_energy_q1_q4
-```
+Det finnes to kilder, og begge er valgfrie:
 
-Enhver energisensor med `state_class: total_increasing` har timesstatistikk,
-og den slettes ikke slik vanlig historikk gjør. Importen tar bare døgn som er
-høyere enn det som allerede står — den kan ikke senke et grunnlag som er målt
-live, og kan trygt kjøres flere ganger.
+| Kilde | Forskyvning | Kan senke et døgn | Rolle |
+|---|---|---|---|
+| Egen måler (HAN-porten) | −1 time | nei | fyller hull etter nedetid |
+| Nettselskapet | 0 | ja, ferdige døgn | fasit |
 
-**`hour_offset` står på −1** fordi HAN-port-måleren publiserer registeret like
+Forskyvning og overskriving er egenskaper ved kilden, ikke valg per henting.
+Derfor følger de av hvilket felt sensoren står i.
+
+**Egen måler forskyves −1** fordi HAN-port-måleren publiserer registeret like
 etter hvert timeskille. Forbruket for 03–04 dukker opp i HA først kl. 04 og
 bokføres på feil time. Verifisert mot Elhub: åtte timer på rad stemte til
-tredje desimal med den forskyvningen.
+tredje desimal med den forskyvningen. Den får bare heve, aldri senke, så
+hentingen kan ikke ødelegge et grunnlag som er målt live.
 
 ### Nettselskapets tall som kilde
 
 HAN-porten mister av og til en avlesning. Det spiller liten rolle for
 styringen — vakten integrerer effekt løpende og måler selv — men det ødelegger
-grunnlaget, som krever presisjon framfor fart.
+grunnlaget, som krever presisjon framfor fart. En tapt avlesning gjør vårt
+tall for *høyt*, og da er det nettselskapets lavere tall som er riktig.
+
+**Kilden er valgfri.** Den krever som regel API-tilgang hos nettselskapet, og
+det har ikke alle. Uten den går grunnlaget på egen måler alene.
 
 **Elvia-integrasjonen ligger i HA-kjernen.** Token lages under «Opprett token
 for målerverdier i API» på Min side. Første kjøring importerer tre år tilbake,
 og den oppdaterer hver time.
 
-Da blir arbeidsdelingen ren: HAN-porten driver sanntidsstyringen, nettselskapet
-leverer grunnlaget. Bytt kilde slik:
+**Nettselskapet publiserer først dagen etter.** Derfor er dette et samarbeid,
+ikke et bytte: nettselskapet eier de avsluttede døgnene, HAN-porten eier det
+som skjer nå. Dagens topp — den vakten regner grensen ut fra — fortsetter å
+komme fra egen måling.
+
+Overskriving gjelder bare døgn med minst 23 timer. Et halvferdig døgn ser ut
+som et lavt døgn, og skal ikke få overskrive en topp som er målt riktig.
+Delvise døgn tas inn forsiktig og kan bare heve. Egen måler tas alltid inn
+først og nettselskapet sist, så rettingen blir stående fra time til time.
+
+Attributtet `sources` på `sensor.energistyring_effektledd` viser hva hver
+kilde leverte sist: tidspunkt, antall døgn lest, ferdige og tatt inn. En
+kilde som har sluttet å levere, synes der.
+
+Tjenesten `energistyring.import_history` finnes fortsatt, for engangstilfeller:
+en annen sensor, eller en forskyvning som må prøves ut.
 
 ```yaml
 action: energistyring.import_history
 data:
-  energy_entity: sensor.<elvia-forbrukssensor>
-  hour_offset: 0      # Elvia bokfører på riktig time
-  replace: true       # deres tall er fasit, også når de er lavere
-```
-
-`replace` er nødvendig her. Importen nekter ellers å senke en verdi, og en
-tapt avlesning gjør vårt tall for *høyt* — det er nettopp de lavere tallene
-som er de riktige.
-
-**Elvia publiserer først dagen etter.** Derfor er dette et samarbeid, ikke et
-bytte: nettselskapet eier de avsluttede døgnene, HAN-porten eier det som skjer
-nå. Importen rører bare døgn kilden faktisk har, så dagens topp — den vakten
-regner grensen ut fra — fortsetter å komme fra egen måling.
-
-Overskriving gjelder dessuten bare døgn med minst 23 timer. Et halvferdig døgn
-ser ut som et lavt døgn, og skal ikke få overskrive en topp som er målt
-riktig. Delvise døgn tas inn forsiktig og kan bare heve.
-
-Kjør derfor importen **daglig**, ikke én gang:
-
-```yaml
-alias: Energistyring - hent gårsdagen fra Elvia
-triggers:
-  - trigger: time
-    at: "06:00:00"
-actions:
-  - action: energistyring.import_history
-    data:
-      energy_entity: sensor.<elvia-forbrukssensor>
-      hour_offset: 0
-      replace: true
+  energy_entity: sensor.cumulative_hourly_active_import_energy_q1_q4
+  hour_offset: -1
+  replace: false
 ```
 
 ### Når historikken er gal

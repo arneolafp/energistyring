@@ -24,7 +24,8 @@ from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 from .coordinator import EnergistyringCoordinator
-from .history_import import async_import_month
+from .datasources import ImportSource, absorb_readings
+from .history_import import async_read_source
 
 PLATFORMS: list[Platform] = [
     Platform.SENSOR,
@@ -92,34 +93,32 @@ def _async_register_services(hass: HomeAssistant) -> None:
         return
 
     async def _import_history(call: ServiceCall) -> None:
-        """Fyll inn månedens døgntopper fra langtidsstatistikken."""
-        now = dt_util.as_local(dt_util.utcnow())
-        peaks, complete = await async_import_month(
-            hass,
-            call.data[CONF_ENERGY_ENTITY],
-            now,
-            call.data[CONF_HOUR_OFFSET],
-        )
+        """Fyll inn månedens døgntopper fra langtidsstatistikken.
 
-        # Overskriving gjelder bare døgn kilden er ferdig med. Resten tas inn
-        # forsiktig, så et halvferdig døgn ikke senker en riktig målt topp.
-        whole = {day: peak for day, peak in peaks.items() if day in complete}
-        partial = {day: peak for day, peak in peaks.items() if day not in complete}
+        Kildene som er satt opp under Datagrunnlag hentes av seg selv. Denne
+        tjenesten er for engangstilfellene: en annen sensor, eller en
+        forskyvning som må prøves ut.
+        """
+        now = dt_util.as_local(dt_util.utcnow())
+        source = ImportSource(
+            call.data[CONF_ENERGY_ENTITY],
+            call.data[CONF_HOUR_OFFSET],
+            call.data[CONF_REPLACE],
+            "tjenestekall",
+        )
+        reading = await async_read_source(hass, source, now)
 
         for entry in hass.config_entries.async_entries(DOMAIN):
             coordinator = getattr(entry, "runtime_data", None)
             if coordinator is None:
                 continue
-            taken = coordinator.tariff_peaks.absorb(
-                whole, replace=call.data[CONF_REPLACE]
-            )
-            taken += coordinator.tariff_peaks.absorb(partial)
+            taken = absorb_readings(coordinator.tariff_peaks, [reading])
             coordinator.refresh()
             _LOGGER.info(
                 "Energistyring: hentet %d av %d døgn fra %s",
-                taken,
-                len(peaks),
-                call.data[CONF_ENERGY_ENTITY],
+                taken[source.entity_id],
+                len(reading.peaks),
+                source.entity_id,
             )
 
     async def _set_day_peak(call: ServiceCall) -> None:

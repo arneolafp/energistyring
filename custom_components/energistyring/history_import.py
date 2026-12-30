@@ -17,6 +17,7 @@ from datetime import datetime, timedelta
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
+from .datasources import ImportSource, Reading
 from .metering import DayPeak, complete_days, daily_peaks_from_hours
 
 _LOGGER = logging.getLogger(__name__)
@@ -96,3 +97,13 @@ async def async_import_month(
     if hour_offset:
         hours = [(start + timedelta(hours=hour_offset), kwh) for start, kwh in hours]
     return daily_peaks_from_hours(hours), complete_days(hours)
+
+
+async def async_read_source(
+    hass: HomeAssistant, source: ImportSource, now: datetime
+) -> Reading:
+    """Les én kilde med forskyvningen som hører til den."""
+    peaks, complete = await async_import_month(
+        hass, source.entity_id, now, source.hour_offset
+    )
+    return Reading(source, peaks, frozenset(complete))

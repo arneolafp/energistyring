@@ -4,27 +4,57 @@
       "user": {
         "title": "Energistyring",
         "description": "Setter opp kutt-trappa. Legg til én last per forbruker etterpå.",
-        "data": {
-          "power_source": "Effektsensor fra måleren (W)",
-          "interval": "Hvor ofte vakten regner (sekunder)",
-          "smoothing": "Glatting av effekt (sekunder)",
-          "restore_margin": "Hysterese før gjenoppretting (kWh)",
-          "min_shed": "Minste tid en last holdes kuttet (sekunder)",
-          "settle": "Pause etter hvert inngrep (sekunder)",
-          "price_entity": "Spotprissensor (valgfri)",
-          "tariff_day_rate": "Nettleie dag (kr/kWh)",
-          "tariff_night_rate": "Nettleie natt og helg (kr/kWh)",
-          "tariff_day_start": "Dagsats fra (time)",
-          "tariff_day_end": "Dagsats til (time)"
-        },
-        "data_description": {
-          "power_source": "Øyeblikkseffekt i watt fra måleren. Søk f.eks. «active power». Bør oppdateres ofte — hvert 10. sekund er bra.",
-          "smoothing": "Hindrer at et kort strømrykk leses som en trend. 0 slår av glatting.",
-          "price_entity": "Nordpool-sensoren med «raw_today»/«raw_tomorrow». Uten den finnes ingen prisplanlegging, og vakten kjører alene.",
-          "tariff_day_rate": "Energileddet i nettleia, som legges på spotprisen før intervallene rangeres. Begge satser null betyr at planen regner på ren spotpris.",
-          "tariff_night_rate": "Satsen om natta, som også gjelder hele lørdag og søndag.",
-          "tariff_day_start": "6 betyr at dagsatsen gjelder fra klokka 06.",
-          "tariff_day_end": "22 betyr at dagsatsen gjelder til klokka 22."
+        "sections": {
+          "sources": {
+            "name": "Datagrunnlag",
+            "description": "Sensorene integrasjonen leser. Bare effektsensoren er påkrevd.",
+            "data": {
+              "power_source": "Effektsensor fra måleren (W)",
+              "meter_energy_entity": "Energisensor, egen måler (valgfri)",
+              "grid_energy_entity": "Energisensor, nettselskapet (valgfri)",
+              "price_entity": "Prissensor (valgfri)",
+              "outdoor_temp_entity": "Utetemperatur, målt (valgfri)",
+              "weather_entity": "Værvarsel (valgfri)"
+            },
+            "data_description": {
+              "power_source": "Øyeblikkseffekt i watt fra måleren. Søk f.eks. «active power». Bør oppdateres ofte — hvert 10. sekund er bra.",
+              "meter_energy_entity": "Målerstanden i kWh fra HAN-porten, med langtidsstatistikk. Fyller hull i effektleddgrunnlaget etter nedetid. Hentes hver time, og kan bare heve et døgn, aldri senke det.",
+              "grid_energy_entity": "Timesforbruket slik nettselskapet har avregnet det. Krever som regel API-tilgang hos nettselskapet, og kan stå tomt. Er den satt, er den fasit for avsluttede døgn — også når tallet er lavere enn det egen måler viser.",
+              "price_entity": "Nordpool-sensoren med «raw_today»/«raw_tomorrow». Uten den finnes ingen prisplanlegging, og vakten kjører alene.",
+              "outdoor_temp_entity": "Temperaturen ute akkurat nå, f.eks. fra varmepumpa. Brukes ikke i beregninger ennå.",
+              "weather_entity": "Værentiteten som gir timeprognosen, vanligvis Meteorologisk institutt (Met.no). Brukes ikke i beregninger ennå."
+            }
+          },
+          "tariff": {
+            "name": "Nettleie",
+            "description": "Energileddet, som legges på prisen før intervallene rangeres.",
+            "data": {
+              "tariff_day_rate": "Nettleie dag (kr/kWh)",
+              "tariff_night_rate": "Nettleie natt og helg (kr/kWh)",
+              "tariff_day_start": "Dagsats fra (time)",
+              "tariff_day_end": "Dagsats til (time)"
+            },
+            "data_description": {
+              "tariff_day_rate": "Begge satser null betyr at planen regner på ren spotpris.",
+              "tariff_night_rate": "Satsen om natta, som også gjelder hele lørdag og søndag.",
+              "tariff_day_start": "6 betyr at dagsatsen gjelder fra klokka 06.",
+              "tariff_day_end": "22 betyr at dagsatsen gjelder til klokka 22."
+            }
+          },
+          "guard": {
+            "name": "Vakten",
+            "description": "Hvor ofte vakten regner, og hvor raskt den griper inn og slipper.",
+            "data": {
+              "interval": "Hvor ofte vakten regner (sekunder)",
+              "smoothing": "Glatting av effekt (sekunder)",
+              "restore_margin": "Hysterese før gjenoppretting (kWh)",
+              "min_shed": "Minste tid en last holdes kuttet (sekunder)",
+              "settle": "Pause etter hvert inngrep (sekunder)"
+            },
+            "data_description": {
+              "smoothing": "Hindrer at et kort strømrykk leses som en trend. 0 slår av glatting."
+            }
+          }
         }
       }
     },
@@ -167,27 +197,57 @@
     "step": {
       "init": {
         "title": "Innstillinger",
-        "data": {
-          "power_source": "Effektsensor fra måleren (W)",
-          "interval": "Hvor ofte vakten regner (sekunder)",
-          "smoothing": "Glatting av effekt (sekunder)",
-          "restore_margin": "Hysterese før gjenoppretting (kWh)",
-          "min_shed": "Minste tid en last holdes kuttet (sekunder)",
-          "settle": "Pause etter hvert inngrep (sekunder)",
-          "price_entity": "Spotprissensor (valgfri)",
-          "tariff_day_rate": "Nettleie dag (kr/kWh)",
-          "tariff_night_rate": "Nettleie natt og helg (kr/kWh)",
-          "tariff_day_start": "Dagsats fra (time)",
-          "tariff_day_end": "Dagsats til (time)"
-        },
-        "data_description": {
-          "power_source": "Øyeblikkseffekt i watt fra måleren. Søk f.eks. «active power». Bør oppdateres ofte — hvert 10. sekund er bra.",
-          "smoothing": "Hindrer at et kort strømrykk leses som en trend. 0 slår av glatting.",
-          "price_entity": "Nordpool-sensoren med «raw_today»/«raw_tomorrow». Uten den finnes ingen prisplanlegging, og vakten kjører alene.",
-          "tariff_day_rate": "Energileddet i nettleia, som legges på spotprisen før intervallene rangeres. Begge satser null betyr at planen regner på ren spotpris.",
-          "tariff_night_rate": "Satsen om natta, som også gjelder hele lørdag og søndag.",
-          "tariff_day_start": "6 betyr at dagsatsen gjelder fra klokka 06.",
-          "tariff_day_end": "22 betyr at dagsatsen gjelder til klokka 22."
+        "sections": {
+          "sources": {
+            "name": "Datagrunnlag",
+            "description": "Sensorene integrasjonen leser. Bare effektsensoren er påkrevd.",
+            "data": {
+              "power_source": "Effektsensor fra måleren (W)",
+              "meter_energy_entity": "Energisensor, egen måler (valgfri)",
+              "grid_energy_entity": "Energisensor, nettselskapet (valgfri)",
+              "price_entity": "Prissensor (valgfri)",
+              "outdoor_temp_entity": "Utetemperatur, målt (valgfri)",
+              "weather_entity": "Værvarsel (valgfri)"
+            },
+            "data_description": {
+              "power_source": "Øyeblikkseffekt i watt fra måleren. Søk f.eks. «active power». Bør oppdateres ofte — hvert 10. sekund er bra.",
+              "meter_energy_entity": "Målerstanden i kWh fra HAN-porten, med langtidsstatistikk. Fyller hull i effektleddgrunnlaget etter nedetid. Hentes hver time, og kan bare heve et døgn, aldri senke det.",
+              "grid_energy_entity": "Timesforbruket slik nettselskapet har avregnet det. Krever som regel API-tilgang hos nettselskapet, og kan stå tomt. Er den satt, er den fasit for avsluttede døgn — også når tallet er lavere enn det egen måler viser.",
+              "price_entity": "Nordpool-sensoren med «raw_today»/«raw_tomorrow». Uten den finnes ingen prisplanlegging, og vakten kjører alene.",
+              "outdoor_temp_entity": "Temperaturen ute akkurat nå, f.eks. fra varmepumpa. Brukes ikke i beregninger ennå.",
+              "weather_entity": "Værentiteten som gir timeprognosen, vanligvis Meteorologisk institutt (Met.no). Brukes ikke i beregninger ennå."
+            }
+          },
+          "tariff": {
+            "name": "Nettleie",
+            "description": "Energileddet, som legges på prisen før intervallene rangeres.",
+            "data": {
+              "tariff_day_rate": "Nettleie dag (kr/kWh)",
+              "tariff_night_rate": "Nettleie natt og helg (kr/kWh)",
+              "tariff_day_start": "Dagsats fra (time)",
+              "tariff_day_end": "Dagsats til (time)"
+            },
+            "data_description": {
+              "tariff_day_rate": "Begge satser null betyr at planen regner på ren spotpris.",
+              "tariff_night_rate": "Satsen om natta, som også gjelder hele lørdag og søndag.",
+              "tariff_day_start": "6 betyr at dagsatsen gjelder fra klokka 06.",
+              "tariff_day_end": "22 betyr at dagsatsen gjelder til klokka 22."
+            }
+          },
+          "guard": {
+            "name": "Vakten",
+            "description": "Hvor ofte vakten regner, og hvor raskt den griper inn og slipper.",
+            "data": {
+              "interval": "Hvor ofte vakten regner (sekunder)",
+              "smoothing": "Glatting av effekt (sekunder)",
+              "restore_margin": "Hysterese før gjenoppretting (kWh)",
+              "min_shed": "Minste tid en last holdes kuttet (sekunder)",
+              "settle": "Pause etter hvert inngrep (sekunder)"
+            },
+            "data_description": {
+              "smoothing": "Hindrer at et kort strømrykk leses som en trend. 0 slår av glatting."
+            }
+          }
         }
       }
     }

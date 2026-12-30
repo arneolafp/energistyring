@@ -5,7 +5,9 @@ import_history:
     Assistant allerede har lagret, og skriver resultatet til sensoren
     «Energistyring effektledd». Uten dette starter sensoren tom og bruker en
     måned på å fylle seg opp. Kan kjøres flere ganger — den senker aldri et
-    tall som allerede er målt.
+    tall som allerede er målt. Er kildene valgt under Datagrunnlag i
+    innstillingene, skjer dette av seg selv hver time, og tjenesten trengs
+    bare for engangstilfeller.
   fields:
     energy_entity:
       name: Måler for samlet forbruk

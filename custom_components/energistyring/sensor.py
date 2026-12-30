@@ -520,4 +520,7 @@ class TariffPeakSensor(EnergistyringEntity, SensorEntity, RestoreEntity):
             ],
             "day_count": peaks.days_counted,
             "day": peaks.as_dict(),
+            # Hva kildene under Datagrunnlag leverte sist. Tom liste betyr
+            # at ingen er satt opp, eller at første henting ikke har gått.
+            "sources": self.coordinator.last_import,
         }

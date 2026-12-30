@@ -8,7 +8,11 @@ from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.helpers.event import (
+    async_track_time_change,
+    async_track_time_interval,
+)
+from homeassistant.helpers.start import async_at_started
 from homeassistant.util import dt as dt_util
 
 from .const import (
@@ -26,6 +30,8 @@ from .const import (
     CONF_TARIFF_NIGHT,
     CONF_ENTITY,
     CONF_HOURS_ENTITY,
+    CONF_OUTDOOR_TEMP,
+    CONF_WEATHER,
     CONF_MAX_PRICE_ENTITY,
     CONF_PRICE_ENTITY,
     CONF_SCHEDULE_ENABLED_ENTITY,
@@ -45,7 +51,9 @@ from .const import (
     DEFAULT_SETTLE,
     DEFAULT_SMOOTHING,
 )
+from .datasources import Reading, absorb_readings, import_sources
 from .ha_adapter import HomeAssistantAdapter
+from .history_import import async_read_source
 from .metering import (
     MIN_LIMIT,
     STEP_AUTO,
@@ -67,6 +75,12 @@ from .resolver import SetpointResolver
 from .writer import SetpointWriter
 
 _LOGGER = logging.getLogger(__name__)
+
+# Minuttet historikken hentes på, hver time. Home Assistant gjør opp forrige
+# times statistikk like etter timeskillet; ti over er den ferdig. Hver time
+# og ikke én gang i døgnet, fordi vi ikke vet når nettselskapet publiserer —
+# og importen er trygg å gjenta.
+IMPORT_MINUTE = 10
 
 # The guard reads its inputs off the state machine rather than being handed
 # values directly. That is what let the logic move over from AppDaemon
@@ -95,6 +109,16 @@ class EnergistyringCoordinator:
         self.energy = HourlyEnergy()
         # Det nettleias effektledd faktisk prises ut fra.
         self.tariff_peaks = MonthlyPeaks()
+        # Energisensorene grunnlaget hentes fra, og hva siste henting ga.
+        # Det siste publiseres, så en kilde som har sluttet å levere synes.
+        self.import_sources = import_sources(options)
+        self.last_import: list[dict[str, Any]] = []
+
+        # Utetemperaturen: målt nå, og værentiteten som gir prognosen. Lest
+        # inn her, men ingen regner på dem ennå — behov og virkningsgrad
+        # kommer med lastmodellen.
+        self.outdoor_temp_entity: str | None = options.get(CONF_OUTDOOR_TEMP)
+        self.weather_entity: str | None = options.get(CONF_WEATHER)
 
         # Én skriver til klimaentitetene, uansett hvor mange lag som vil noe.
         # Effektvakta er foreløpig det eneste laget; prisstyring kan meldes
@@ -159,6 +183,7 @@ class EnergistyringCoordinator:
         self.smoothed_watts: float = 0.0
         self._listeners: list[Any] = []
         self._unsub = None
+        self._unsub_import: list[Any] = []
 
     # -- prisplanlegging -----------------------------------------------
 
@@ -291,11 +316,70 @@ class EnergistyringCoordinator:
         # etter hver omstart.
         self._async_tick()
 
+        if self.import_sources:
+            self._unsub_import = [
+                async_track_time_change(
+                    self.hass,
+                    self._async_schedule_import,
+                    minute=IMPORT_MINUTE,
+                    second=0,
+                ),
+                # Og én gang ved oppstart: det er etter nedetid hullene er.
+                async_at_started(self.hass, self._async_schedule_import),
+            ]
+
     @callback
     def async_stop(self) -> None:
         if self._unsub:
             self._unsub()
             self._unsub = None
+        for unsub in self._unsub_import:
+            unsub()
+        self._unsub_import = []
+
+    # -- datagrunnlaget ------------------------------------------------
+
+    @callback
+    def _async_schedule_import(self, _trigger: Any = None) -> None:
+        self.entry.async_create_background_task(
+            self.hass, self.async_import_sources(), "energistyring_import"
+        )
+
+    async def async_import_sources(self) -> None:
+        """Hent månedens døgntopper fra kildene som er satt opp.
+
+        Alle kildene leses før noe tas inn, og tas så inn i én omgang uten
+        venting imellom. Ellers kunne sensoren rukket å publisere tilstanden
+        midt i — egen måler tatt inn, nettselskapets retting ennå ikke.
+        """
+        now = dt_util.as_local(dt_util.utcnow())
+        readings: list[Reading] = []
+        failed: list[dict[str, Any]] = []
+
+        for source in self.import_sources:
+            try:
+                readings.append(await async_read_source(self.hass, source, now))
+            except Exception:  # noqa: BLE001 - én kilde nede skal ikke stoppe den andre
+                _LOGGER.exception(
+                    "Energistyring: klarte ikke å lese %s", source.entity_id
+                )
+                failed.append(
+                    {"entity": source.entity_id, "role": source.role, "error": True}
+                )
+
+        taken = absorb_readings(self.tariff_peaks, readings)
+        self.last_import = [
+            {
+                "entity": r.source.entity_id,
+                "role": r.source.role,
+                "at": now.isoformat(timespec="seconds"),
+                "days_read": len(r.peaks),
+                "days_complete": len(r.complete),
+                "days_taken": taken[r.source.entity_id],
+            }
+            for r in readings
+        ] + failed
+        self.refresh()
 
     @callback
     def refresh(self) -> None:

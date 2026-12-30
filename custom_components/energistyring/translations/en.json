@@ -4,27 +4,57 @@
       "user": {
         "title": "Energistyring",
         "description": "Sets up the shedding ladder. Add one load per consumer afterwards.",
-        "data": {
-          "power_source": "Power sensor from the meter (W)",
-          "interval": "How often the guard recalculates (seconds)",
-          "smoothing": "Power smoothing window (seconds)",
-          "restore_margin": "Hysteresis before restoring (kWh)",
-          "min_shed": "Minimum time a load stays shed (seconds)",
-          "settle": "Pause after each action (seconds)",
-          "price_entity": "Spot price sensor (optional)",
-          "tariff_day_rate": "Grid tariff, day (per kWh)",
-          "tariff_night_rate": "Grid tariff, night and weekend (per kWh)",
-          "tariff_day_start": "Day rate from (hour)",
-          "tariff_day_end": "Day rate until (hour)"
-        },
-        "data_description": {
-          "power_source": "Instantaneous power in watts from the meter. Search for e.g. 'active power'. Should update often — every 10 seconds is good.",
-          "smoothing": "Stops a brief spike reading as a trend. 0 disables smoothing.",
-          "price_entity": "The Nordpool sensor carrying raw_today/raw_tomorrow. Without it there is no price scheduling and the guard runs alone.",
-          "tariff_day_rate": "The grid's energy charge, added to the spot price before slots are ranked. Both rates zero means the plan ranks on spot price alone.",
-          "tariff_night_rate": "The night rate, which also applies all of Saturday and Sunday.",
-          "tariff_day_start": "6 means the day rate applies from 06:00.",
-          "tariff_day_end": "22 means the day rate applies until 22:00."
+        "sections": {
+          "sources": {
+            "name": "Data sources",
+            "description": "The sensors the integration reads. Only the power sensor is required.",
+            "data": {
+              "power_source": "Power sensor from the meter (W)",
+              "meter_energy_entity": "Energy sensor, own meter (optional)",
+              "grid_energy_entity": "Energy sensor, grid company (optional)",
+              "price_entity": "Price sensor (optional)",
+              "outdoor_temp_entity": "Outdoor temperature, measured (optional)",
+              "weather_entity": "Weather forecast (optional)"
+            },
+            "data_description": {
+              "power_source": "Instantaneous power in watts from the meter. Search for e.g. 'active power'. Should update often — every 10 seconds is good.",
+              "meter_energy_entity": "The meter reading in kWh from the HAN port, with long-term statistics. Fills gaps in the capacity-charge basis after downtime. Read every hour, and can only raise a day, never lower it.",
+              "grid_energy_entity": "Hourly consumption as billed by the grid company. Usually needs API access from the grid company, and may be left empty. When set, it is authoritative for finished days — also when lower than your own meter shows.",
+              "price_entity": "The Nordpool sensor carrying raw_today/raw_tomorrow. Without it there is no price scheduling and the guard runs alone.",
+              "outdoor_temp_entity": "The outdoor temperature right now, e.g. from the heat pump. Not used in calculations yet.",
+              "weather_entity": "The weather entity providing the hourly forecast, usually Met.no. Not used in calculations yet."
+            }
+          },
+          "tariff": {
+            "name": "Grid tariff",
+            "description": "The energy charge, added to the price before slots are ranked.",
+            "data": {
+              "tariff_day_rate": "Grid tariff, day (per kWh)",
+              "tariff_night_rate": "Grid tariff, night and weekend (per kWh)",
+              "tariff_day_start": "Day rate from (hour)",
+              "tariff_day_end": "Day rate until (hour)"
+            },
+            "data_description": {
+              "tariff_day_rate": "Both rates zero means the plan ranks on spot price alone.",
+              "tariff_night_rate": "The night rate, which also applies all of Saturday and Sunday.",
+              "tariff_day_start": "6 means the day rate applies from 06:00.",
+              "tariff_day_end": "22 means the day rate applies until 22:00."
+            }
+          },
+          "guard": {
+            "name": "The guard",
+            "description": "How often the guard recalculates, and how quickly it acts and lets go.",
+            "data": {
+              "interval": "How often the guard recalculates (seconds)",
+              "smoothing": "Power smoothing window (seconds)",
+              "restore_margin": "Hysteresis before restoring (kWh)",
+              "min_shed": "Minimum time a load stays shed (seconds)",
+              "settle": "Pause after each action (seconds)"
+            },
+            "data_description": {
+              "smoothing": "Stops a brief spike reading as a trend. 0 disables smoothing."
+            }
+          }
         }
       }
     },
@@ -167,27 +197,57 @@
     "step": {
       "init": {
         "title": "Settings",
-        "data": {
-          "power_source": "Power sensor from the meter (W)",
-          "interval": "How often the guard recalculates (seconds)",
-          "smoothing": "Power smoothing window (seconds)",
-          "restore_margin": "Hysteresis before restoring (kWh)",
-          "min_shed": "Minimum time a load stays shed (seconds)",
-          "settle": "Pause after each action (seconds)",
-          "price_entity": "Spot price sensor (optional)",
-          "tariff_day_rate": "Grid tariff, day (per kWh)",
-          "tariff_night_rate": "Grid tariff, night and weekend (per kWh)",
-          "tariff_day_start": "Day rate from (hour)",
-          "tariff_day_end": "Day rate until (hour)"
-        },
-        "data_description": {
-          "power_source": "Instantaneous power in watts from the meter. Search for e.g. 'active power'. Should update often — every 10 seconds is good.",
-          "smoothing": "Stops a brief spike reading as a trend. 0 disables smoothing.",
-          "price_entity": "The Nordpool sensor carrying raw_today/raw_tomorrow. Without it there is no price scheduling and the guard runs alone.",
-          "tariff_day_rate": "The grid's energy charge, added to the spot price before slots are ranked. Both rates zero means the plan ranks on spot price alone.",
-          "tariff_night_rate": "The night rate, which also applies all of Saturday and Sunday.",
-          "tariff_day_start": "6 means the day rate applies from 06:00.",
-          "tariff_day_end": "22 means the day rate applies until 22:00."
+        "sections": {
+          "sources": {
+            "name": "Data sources",
+            "description": "The sensors the integration reads. Only the power sensor is required.",
+            "data": {
+              "power_source": "Power sensor from the meter (W)",
+              "meter_energy_entity": "Energy sensor, own meter (optional)",
+              "grid_energy_entity": "Energy sensor, grid company (optional)",
+              "price_entity": "Price sensor (optional)",
+              "outdoor_temp_entity": "Outdoor temperature, measured (optional)",
+              "weather_entity": "Weather forecast (optional)"
+            },
+            "data_description": {
+              "power_source": "Instantaneous power in watts from the meter. Search for e.g. 'active power'. Should update often — every 10 seconds is good.",
+              "meter_energy_entity": "The meter reading in kWh from the HAN port, with long-term statistics. Fills gaps in the capacity-charge basis after downtime. Read every hour, and can only raise a day, never lower it.",
+              "grid_energy_entity": "Hourly consumption as billed by the grid company. Usually needs API access from the grid company, and may be left empty. When set, it is authoritative for finished days — also when lower than your own meter shows.",
+              "price_entity": "The Nordpool sensor carrying raw_today/raw_tomorrow. Without it there is no price scheduling and the guard runs alone.",
+              "outdoor_temp_entity": "The outdoor temperature right now, e.g. from the heat pump. Not used in calculations yet.",
+              "weather_entity": "The weather entity providing the hourly forecast, usually Met.no. Not used in calculations yet."
+            }
+          },
+          "tariff": {
+            "name": "Grid tariff",
+            "description": "The energy charge, added to the price before slots are ranked.",
+            "data": {
+              "tariff_day_rate": "Grid tariff, day (per kWh)",
+              "tariff_night_rate": "Grid tariff, night and weekend (per kWh)",
+              "tariff_day_start": "Day rate from (hour)",
+              "tariff_day_end": "Day rate until (hour)"
+            },
+            "data_description": {
+              "tariff_day_rate": "Both rates zero means the plan ranks on spot price alone.",
+              "tariff_night_rate": "The night rate, which also applies all of Saturday and Sunday.",
+              "tariff_day_start": "6 means the day rate applies from 06:00.",
+              "tariff_day_end": "22 means the day rate applies until 22:00."
+            }
+          },
+          "guard": {
+            "name": "The guard",
+            "description": "How often the guard recalculates, and how quickly it acts and lets go.",
+            "data": {
+              "interval": "How often the guard recalculates (seconds)",
+              "smoothing": "Power smoothing window (seconds)",
+              "restore_margin": "Hysteresis before restoring (kWh)",
+              "min_shed": "Minimum time a load stays shed (seconds)",
+              "settle": "Pause after each action (seconds)"
+            },
+            "data_description": {
+              "smoothing": "Stops a brief spike reading as a trend. 0 disables smoothing."
+            }
+          }
         }
       }
     }

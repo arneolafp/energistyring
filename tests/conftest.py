@@ -44,6 +44,7 @@ def _load(alias: str, filename: str) -> None:
 _load("energistyring_resolver", "resolver.py")
 _load("energistyring_metering", "metering.py")
 _load("energistyring_candidacy", "candidacy.py")
+_load("energistyring_datasources", "datasources.py")
 _load("energistyring_price_engine", "price_engine.py")
 _load("energistyring_load_schedule", "load_schedule.py")
 _load("energistyring_load_resolver", "load_resolver.py")

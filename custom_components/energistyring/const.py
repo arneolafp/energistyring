@@ -69,6 +69,25 @@ CONF_TARIFF_NIGHT = "tariff_night_rate"
 CONF_TARIFF_DAY_START = "tariff_day_start"
 CONF_TARIFF_DAY_END = "tariff_day_end"
 
+# --- datagrunnlag ------------------------------------------------------
+# Energisensorene med timesstatistikk som effektleddgrunnlaget hentes fra.
+# Egen måler dekker hull etter nedetid; nettselskapet er fasit for avsluttede
+# døgn. Forskyvning og overskriving følger kilden — se datasources.py.
+CONF_METER_ENERGY = "meter_energy_entity"
+CONF_GRID_ENERGY = "grid_energy_entity"
+# Utetemperaturen sier noe om behovet (varmetapet) og om virkningsgraden
+# (varmepumpa). Målingen gjelder nå; værentiteten gir prognosen planleggeren
+# trenger for timene som kommer. MET er standarden i Home Assistant.
+CONF_OUTDOOR_TEMP = "outdoor_temp_entity"
+CONF_WEATHER = "weather_entity"
+
+# Seksjonene i innstillingsskjemaet. Bare skjemaet er delt opp; innstillingene
+# lagres flatt.
+SECTION_SOURCES = "sources"
+SECTION_TARIFF = "tariff"
+SECTION_GUARD = "guard"
+SETTINGS_SECTIONS = (SECTION_SOURCES, SECTION_TARIFF, SECTION_GUARD)
+
 DEFAULT_MARGIN = 0.5
 DEFAULT_INTERVAL = 20
 DEFAULT_SMOOTHING = 120

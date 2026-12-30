@@ -20,6 +20,7 @@ from homeassistant.config_entries import (
     SubentryFlowResult,
 )
 from homeassistant.core import callback
+from homeassistant.data_entry_flow import section
 from homeassistant.helpers import selector
 
 from .const import (
@@ -39,7 +40,11 @@ from .const import (
     CONF_TARIFF_DAY_START,
     CONF_TARIFF_NIGHT,
     CONF_ENABLED,
+    CONF_GRID_ENERGY,
     CONF_INTERVAL,
+    CONF_METER_ENERGY,
+    CONF_OUTDOOR_TEMP,
+    CONF_WEATHER,
     CONF_MIN_SHED,
     CONF_POWER_SOURCE,
     CONF_RESTORE_MARGIN,
@@ -64,8 +69,12 @@ from .const import (
     DEFAULT_PRIORITY,
     DEFAULT_REDUCE_DEGREES,
     DOMAIN,
+    SECTION_GUARD,
+    SECTION_SOURCES,
+    SECTION_TARIFF,
     SUBENTRY_LOAD,
 )
+from .datasources import flatten_sections
 
 
 def _clean(user_input: dict[str, Any]) -> dict[str, Any]:
@@ -239,97 +248,110 @@ def _switch_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
     )
 
 
+def _box(low: float, high: float, step: float) -> selector.NumberSelector:
+    return selector.NumberSelector(
+        selector.NumberSelectorConfig(
+            min=low, max=high, step=step, mode=selector.NumberSelectorMode.BOX
+        )
+    )
+
+
+def _entity(domain: str) -> selector.EntitySelector:
+    return selector.EntitySelector(selector.EntitySelectorConfig(domain=domain))
+
+
 def _settings_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
-    """Måler og reguleringens tempo.
+    """Tre seksjoner: hva vi leser, hva nettet koster, hvor rask vakten er.
+
+    Seksjonene finnes bare i skjemaet. Svaret flates ut før det lagres — se
+    `flatten_sections` — så `defaults` er alltid den flate formen.
 
     Effekttrinn og margin er entiteter (select og number), ikke innstillinger
     her — de byttes med årstiden og hører hjemme på dashbordet.
     """
     d = defaults or {}
-    return vol.Schema(
+
+    sources = vol.Schema(
         {
-            # Bevisst uten device_class-filter. Mange HAN-port-oppsett
-            # eksponerer effekt i watt uten å sette device_class, og da faller
-            # måleren ut av lista uten at det er åpenbart hvorfor. Feltet er
-            # påkrevd, så det må alltid gå an å finne sensoren — søkefeltet i
-            # velgeren gjør jobben filteret ellers ville gjort.
+            # Bevisst uten device_class-filter, her og på de andre sensorene.
+            # Mange HAN-port-oppsett eksponerer effekt i watt uten å sette
+            # device_class, og da faller måleren ut av lista uten at det er
+            # åpenbart hvorfor. Feltet er påkrevd, så det må alltid gå an å
+            # finne sensoren — søkefeltet i velgeren gjør jobben filteret
+            # ellers ville gjort.
             vol.Required(
                 CONF_POWER_SOURCE, description=_prefill(CONF_POWER_SOURCE, d)
-            ): selector.EntitySelector(
-                selector.EntitySelectorConfig(domain="sensor")
-            ),
+            ): _entity("sensor"),
+            # Grunnlaget for effektleddet. Begge valgfrie: uten dem bygger
+            # grunnlaget seg opp fra det vakten selv måler, og hull etter
+            # nedetid blir stående.
+            vol.Optional(
+                CONF_METER_ENERGY, description=_prefill(CONF_METER_ENERGY, d)
+            ): _entity("sensor"),
+            vol.Optional(
+                CONF_GRID_ENERGY, description=_prefill(CONF_GRID_ENERGY, d)
+            ): _entity("sensor"),
             # Valgfri. Uten den finnes ingen prisplanlegging, og vakten
             # kjører alene — en fullgod installasjon.
             vol.Optional(
                 CONF_PRICE_ENTITY, description=_prefill(CONF_PRICE_ENTITY, d)
-            ): selector.EntitySelector(
-                selector.EntitySelectorConfig(domain="sensor")
-            ),
-            # Energileddet. Null betyr at planen rangerer på ren spotpris,
-            # som er riktig bare så lenge leddet er lite.
+            ): _entity("sensor"),
+            vol.Optional(
+                CONF_OUTDOOR_TEMP, description=_prefill(CONF_OUTDOOR_TEMP, d)
+            ): _entity("sensor"),
+            vol.Optional(
+                CONF_WEATHER, description=_prefill(CONF_WEATHER, d)
+            ): _entity("weather"),
+        }
+    )
+
+    # Energileddet. Null betyr at planen rangerer på ren spotpris, som er
+    # riktig bare så lenge leddet er lite.
+    tariff = vol.Schema(
+        {
             vol.Optional(
                 CONF_TARIFF_DAY, default=d.get(CONF_TARIFF_DAY, 0.0)
-            ): selector.NumberSelector(
-                selector.NumberSelectorConfig(
-                    min=0, max=5, step=0.001, mode=selector.NumberSelectorMode.BOX
-                )
-            ),
+            ): _box(0, 5, 0.001),
             vol.Optional(
                 CONF_TARIFF_NIGHT, default=d.get(CONF_TARIFF_NIGHT, 0.0)
-            ): selector.NumberSelector(
-                selector.NumberSelectorConfig(
-                    min=0, max=5, step=0.001, mode=selector.NumberSelectorMode.BOX
-                )
-            ),
+            ): _box(0, 5, 0.001),
             vol.Optional(
                 CONF_TARIFF_DAY_START, default=d.get(CONF_TARIFF_DAY_START, 6)
-            ): selector.NumberSelector(
-                selector.NumberSelectorConfig(
-                    min=0, max=23, step=1, mode=selector.NumberSelectorMode.BOX
-                )
-            ),
+            ): _box(0, 23, 1),
             vol.Optional(
                 CONF_TARIFF_DAY_END, default=d.get(CONF_TARIFF_DAY_END, 22)
-            ): selector.NumberSelector(
-                selector.NumberSelectorConfig(
-                    min=1, max=24, step=1, mode=selector.NumberSelectorMode.BOX
-                )
-            ),
+            ): _box(1, 24, 1),
+        }
+    )
+
+    guard = vol.Schema(
+        {
             vol.Required(
                 CONF_INTERVAL, default=d.get(CONF_INTERVAL, DEFAULT_INTERVAL)
-            ): selector.NumberSelector(
-                selector.NumberSelectorConfig(
-                    min=5, max=300, step=5, mode=selector.NumberSelectorMode.BOX
-                )
-            ),
+            ): _box(5, 300, 5),
             vol.Required(
                 CONF_SMOOTHING, default=d.get(CONF_SMOOTHING, DEFAULT_SMOOTHING)
-            ): selector.NumberSelector(
-                selector.NumberSelectorConfig(
-                    min=0, max=600, step=10, mode=selector.NumberSelectorMode.BOX
-                )
-            ),
+            ): _box(0, 600, 10),
             vol.Required(
-                CONF_RESTORE_MARGIN, default=d.get(CONF_RESTORE_MARGIN, DEFAULT_RESTORE_MARGIN)
-            ): selector.NumberSelector(
-                selector.NumberSelectorConfig(
-                    min=0, max=3, step=0.1, mode=selector.NumberSelectorMode.BOX
-                )
-            ),
+                CONF_RESTORE_MARGIN,
+                default=d.get(CONF_RESTORE_MARGIN, DEFAULT_RESTORE_MARGIN),
+            ): _box(0, 3, 0.1),
             vol.Required(
                 CONF_MIN_SHED, default=d.get(CONF_MIN_SHED, DEFAULT_MIN_SHED)
-            ): selector.NumberSelector(
-                selector.NumberSelectorConfig(
-                    min=0, max=1800, step=30, mode=selector.NumberSelectorMode.BOX
-                )
-            ),
+            ): _box(0, 1800, 30),
             vol.Required(
                 CONF_SETTLE, default=d.get(CONF_SETTLE, DEFAULT_SETTLE)
-            ): selector.NumberSelector(
-                selector.NumberSelectorConfig(
-                    min=0, max=600, step=10, mode=selector.NumberSelectorMode.BOX
-                )
-            ),
+            ): _box(0, 600, 10),
+        }
+    )
+
+    # Kildene står åpne: der ligger det eneste påkrevde valget. De to andre
+    # har brukbare standardverdier og kan stå sammenlagt.
+    return vol.Schema(
+        {
+            vol.Required(SECTION_SOURCES): section(sources, {"collapsed": False}),
+            vol.Required(SECTION_TARIFF): section(tariff, {"collapsed": True}),
+            vol.Required(SECTION_GUARD): section(guard, {"collapsed": True}),
         }
     )
 
@@ -352,7 +374,9 @@ class EnergistyringConfigFlow(ConfigFlow, domain=DOMAIN):
         self._abort_if_unique_id_configured()
         if user_input is None:
             return self.async_show_form(step_id="user", data_schema=_settings_schema())
-        return self.async_create_entry(title="Energistyring", data={}, options=user_input)
+        return self.async_create_entry(
+            title="Energistyring", data={}, options=flatten_sections(user_input)
+        )
 
     @staticmethod
     @callback
@@ -377,7 +401,7 @@ class EnergistyringOptionsFlow(OptionsFlow):
             return self.async_show_form(
                 step_id="init", data_schema=_settings_schema(dict(self.config_entry.options))
             )
-        return self.async_create_entry(data=user_input)
+        return self.async_create_entry(data=flatten_sections(user_input))
 
 
 class LoadSubentryFlowHandler(ConfigSubentryFlow):
