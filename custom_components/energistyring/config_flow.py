@@ -25,6 +25,7 @@ from homeassistant.helpers import selector
 
 from .const import (
     CONF_DEADLINE_ENTITY,
+    CONF_DEMAND_CAPACITY,
     CONF_DEMAND_CURRENT,
     CONF_DEMAND_KWH_PER_PERSON,
     CONF_DEMAND_KWH_PER_UNIT,
@@ -259,6 +260,12 @@ def _switch_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
             vol.Optional(
                 CONF_DEMAND_KWH_PER_UNIT,
                 description=_prefill(CONF_DEMAND_KWH_PER_UNIT, d),
+            ): selector.EntitySelector(
+                selector.EntitySelectorConfig(domain="input_number")
+            ),
+            vol.Optional(
+                CONF_DEMAND_CAPACITY,
+                description=_prefill(CONF_DEMAND_CAPACITY, d),
             ): selector.EntitySelector(
                 selector.EntitySelectorConfig(domain="input_number")
             ),

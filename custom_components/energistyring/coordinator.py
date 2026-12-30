@@ -21,6 +21,7 @@ from .const import (
     CONF_DEADLINE_ENTITY,
     CONF_DEMAND_CURRENT,
     CONF_DEMAND_KWH_PER_PERSON,
+    CONF_DEMAND_CAPACITY,
     CONF_DEMAND_KWH_PER_UNIT,
     CONF_DEMAND_MIN_HOURS,
     CONF_DEMAND_PERSONS,
@@ -289,7 +290,12 @@ class EnergistyringCoordinator:
         if data.get(CONF_DEMAND_TARGET) and data.get(CONF_DEMAND_CURRENT):
             demand["target_entity"] = data[CONF_DEMAND_TARGET]
             demand["current_entity"] = data[CONF_DEMAND_CURRENT]
-            demand["kwh_per_unit"] = data.get(CONF_DEMAND_KWH_PER_UNIT, 0.0)
+            if data.get(CONF_DEMAND_CAPACITY):
+                # Ladegrad: målet og målingen er prosent av kapasiteten.
+                demand["unit_type"] = "percent"
+                demand["capacity"] = data[CONF_DEMAND_CAPACITY]
+            else:
+                demand["kwh_per_unit"] = data.get(CONF_DEMAND_KWH_PER_UNIT, 0.0)
 
         if demand:
             demand["power_kw"] = data.get(CONF_POWER_KW, 0.0)

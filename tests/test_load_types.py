@@ -115,3 +115,38 @@ class TestRydding:
         }
 
         assert clean_for_type(SUBENTRY_THERMOSTAT, data) == data
+
+
+class TestLaderen:
+    LADER = {
+        "entity": "switch.ladet",
+        "priority": 49,
+        "deadline_entity": "input_number.lader_deadline",
+        "demand_target_entity": "input_number.lader_maal_soc",
+        "demand_current_entity": "sensor.bil_ladegrad",
+        "demand_capacity_entity": "input_number.lader_batteri_kwh",
+    }
+
+    def test_laderen_har_ladegrad_og_kapasitet(self):
+        fields = allowed_fields(SUBENTRY_CHARGER)
+
+        assert {
+            "demand_target_entity",
+            "demand_current_entity",
+            "demand_capacity_entity",
+        } <= set(fields)
+
+    def test_ladegraden_overlever_ryddingen(self):
+        assert clean_for_type(SUBENTRY_CHARGER, self.LADER) == self.LADER
+
+    def test_kapasitet_gjoer_en_bryter_til_lader_ikke_bereder(self):
+        """SP og MV deles med berederen. Kapasiteten har bare et batteri."""
+        data = {**self.LADER, "entity": "switch.fibaro_plug_2"}
+
+        assert classify(data) == SUBENTRY_CHARGER
+
+    def test_berederen_har_ikke_kapasitet(self):
+        assert "demand_capacity_entity" not in allowed_fields(SUBENTRY_WATER_HEATER)
+
+    def test_laderen_har_ikke_personer(self):
+        assert "demand_persons_entity" not in allowed_fields(SUBENTRY_CHARGER)

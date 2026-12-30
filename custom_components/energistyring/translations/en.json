@@ -223,6 +223,9 @@
             "power_entity": "Power sensor (optional)",
             "deadline_entity": "Deadline — hour of day",
             "hours_needed_entity": "Hours needed",
+            "demand_target_entity": "Target charge level (SP)",
+            "demand_current_entity": "Charge level now (MV)",
+            "demand_capacity_entity": "Battery capacity (kWh)",
             "max_price_entity": "Price cap",
             "schedule_enabled_entity": "Scheduling on/off"
           },
@@ -231,7 +234,10 @@
             "power_kw": "Used only when no power sensor is available.",
             "power_entity": "When power is measured, the measurement is used instead of the estimate.",
             "deadline_entity": "Helper holding the hour the load must be done by. 7 means 07:00. Leave empty if the load should only be a shed candidate.",
-            "hours_needed_entity": "Helper holding how many hours the load needs. They are placed in the cheapest slots before the deadline.",
+            "hours_needed_entity": "Used only when the charge level is not set up. The hours are placed in the cheapest intervals before the deadline.",
+            "demand_target_entity": "Helper holding the percentage the car should be charged to.",
+            "demand_current_entity": "The sensor showing the car's charge level in percent. If it does not respond, the need is unknown and counted as zero — nothing is charged until it responds again.",
+            "demand_capacity_entity": "Helper holding the size of the battery. Together with the two fields above it gives the hours needed: the missing percent, times the capacity, divided by the charging power. Add ten percent for charging losses.",
             "max_price_entity": "The load skips slots dearer than this, even if it then misses the deadline. 0 means no cap.",
             "schedule_enabled_entity": "Turn this off and the scheduler releases the load entirely. The guard can still shed it."
           }
@@ -247,6 +253,9 @@
             "power_entity": "Power sensor (optional)",
             "deadline_entity": "Deadline — hour of day",
             "hours_needed_entity": "Hours needed",
+            "demand_target_entity": "Target charge level (SP)",
+            "demand_current_entity": "Charge level now (MV)",
+            "demand_capacity_entity": "Battery capacity (kWh)",
             "max_price_entity": "Price cap",
             "schedule_enabled_entity": "Scheduling on/off"
           },
@@ -255,7 +264,10 @@
             "power_kw": "Used only when no power sensor is available.",
             "power_entity": "When power is measured, the measurement is used instead of the estimate.",
             "deadline_entity": "Helper holding the hour the load must be done by. 7 means 07:00. Leave empty if the load should only be a shed candidate.",
-            "hours_needed_entity": "Helper holding how many hours the load needs. They are placed in the cheapest slots before the deadline.",
+            "hours_needed_entity": "Used only when the charge level is not set up. The hours are placed in the cheapest intervals before the deadline.",
+            "demand_target_entity": "Helper holding the percentage the car should be charged to.",
+            "demand_current_entity": "The sensor showing the car's charge level in percent. If it does not respond, the need is unknown and counted as zero — nothing is charged until it responds again.",
+            "demand_capacity_entity": "Helper holding the size of the battery. Together with the two fields above it gives the hours needed: the missing percent, times the capacity, divided by the charging power. Add ten percent for charging losses.",
             "max_price_entity": "The load skips slots dearer than this, even if it then misses the deadline. 0 means no cap.",
             "schedule_enabled_entity": "Turn this off and the scheduler releases the load entirely. The guard can still shed it."
           }
@@ -404,7 +416,8 @@
             "demand_kwh_per_person_entity": "Energy per person per day",
             "demand_target_entity": "Setpoint (SP)",
             "demand_current_entity": "Measured value (MV)",
-            "demand_kwh_per_unit_entity": "Energy per degree"
+            "demand_kwh_per_unit_entity": "Energy per degree",
+            "demand_capacity_entity": "Battery capacity (kWh)"
           },
           "data_description": {
             "deadline_entity": "Helper holding the hour the load must be done by. 7 means 07:00. Leave empty if the load should only be a shed candidate.",
@@ -416,7 +429,8 @@
             "demand_kwh_per_person_entity": "How much each person uses per day. For a hot water tank, 2 kWh is a fair starting point — adjust once you see whether it runs dry.",
             "demand_target_entity": "What the load should reach. With the measured value (MV) this gives the deficit, which is added to the reserve.",
             "demand_current_entity": "Where it is now. If the sensor does not answer, the deficit is left out — a dead reading is not zero degrees.",
-            "demand_kwh_per_unit_entity": "Energy per degree. For a 200 litre tank: 200 x 4.186 / 3600 = 0.23 kWh/°C."
+            "demand_kwh_per_unit_entity": "Energy per degree. For a 200 litre tank: 200 x 4.186 / 3600 = 0.23 kWh/°C.",
+            "demand_capacity_entity": "For chargers: the size of the battery, when SP and MV are charge level in percent."
           }
         },
         "reconfigure_switch": {
@@ -431,7 +445,8 @@
             "demand_kwh_per_person_entity": "Energy per person per day",
             "demand_target_entity": "Setpoint (SP)",
             "demand_current_entity": "Measured value (MV)",
-            "demand_kwh_per_unit_entity": "Energy per degree"
+            "demand_kwh_per_unit_entity": "Energy per degree",
+            "demand_capacity_entity": "Battery capacity (kWh)"
           },
           "data_description": {
             "deadline_entity": "Helper holding the hour the load must be done by. 7 means 07:00. Leave empty if the load should only be a shed candidate.",
@@ -443,7 +458,8 @@
             "demand_kwh_per_person_entity": "How much each person uses per day. For a hot water tank, 2 kWh is a fair starting point — adjust once you see whether it runs dry.",
             "demand_target_entity": "What the load should reach. With the measured value (MV) this gives the deficit, which is added to the reserve.",
             "demand_current_entity": "Where it is now. If the sensor does not answer, the deficit is left out — a dead reading is not zero degrees.",
-            "demand_kwh_per_unit_entity": "Energy per degree. For a 200 litre tank: 200 x 4.186 / 3600 = 0.23 kWh/°C."
+            "demand_kwh_per_unit_entity": "Energy per degree. For a 200 litre tank: 200 x 4.186 / 3600 = 0.23 kWh/°C.",
+            "demand_capacity_entity": "For chargers: the size of the battery, when SP and MV are charge level in percent."
           }
         }
       }

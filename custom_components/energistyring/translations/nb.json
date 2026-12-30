@@ -223,6 +223,9 @@
             "power_entity": "Effektsensor (valgfri)",
             "deadline_entity": "Frist — klokketime",
             "hours_needed_entity": "Timer som trengs",
+            "demand_target_entity": "Ønsket ladegrad (SP)",
+            "demand_current_entity": "Ladegrad nå (MV)",
+            "demand_capacity_entity": "Batterikapasitet (kWh)",
             "max_price_entity": "Pristak",
             "schedule_enabled_entity": "Av/på for planleggingen"
           },
@@ -231,7 +234,10 @@
             "power_kw": "Brukes bare når det ikke finnes effektsensor.",
             "power_entity": "Måles effekten, brukes den i stedet for anslaget.",
             "deadline_entity": "Hjelper som holder timen lasten skal være ferdig til. 7 betyr klokka 07. La stå tom hvis lasten bare skal være en kuttkandidat for vakten.",
-            "hours_needed_entity": "Hjelper som holder hvor mange timer lasten trenger. Timene legges i de billigste intervallene før fristen.",
+            "hours_needed_entity": "Brukes bare når ladegraden ikke er satt opp. Timene legges i de billigste intervallene før fristen.",
+            "demand_target_entity": "Hjelper som holder hvor mange prosent bilen skal lades til.",
+            "demand_current_entity": "Sensoren som viser bilens ladegrad i prosent. Svarer den ikke, er behovet ukjent og regnes som null — da lades det ikke før den svarer igjen.",
+            "demand_capacity_entity": "Hjelper som holder batteriets størrelse. Sammen med de to feltene over gir den timebehovet: prosentene som mangler, ganger kapasiteten, delt på ladeeffekten. Legg på ti prosent for ladetap.",
             "max_price_entity": "Lasten står over intervaller dyrere enn dette, selv om den da ikke rekker fristen. 0 betyr intet tak.",
             "schedule_enabled_entity": "Slås denne av, slipper planleggeren lasten helt, og du styrer bryteren fritt. Vakten kan fortsatt kutte den."
           }
@@ -247,6 +253,9 @@
             "power_entity": "Effektsensor (valgfri)",
             "deadline_entity": "Frist — klokketime",
             "hours_needed_entity": "Timer som trengs",
+            "demand_target_entity": "Ønsket ladegrad (SP)",
+            "demand_current_entity": "Ladegrad nå (MV)",
+            "demand_capacity_entity": "Batterikapasitet (kWh)",
             "max_price_entity": "Pristak",
             "schedule_enabled_entity": "Av/på for planleggingen"
           },
@@ -255,7 +264,10 @@
             "power_kw": "Brukes bare når det ikke finnes effektsensor.",
             "power_entity": "Måles effekten, brukes den i stedet for anslaget.",
             "deadline_entity": "Hjelper som holder timen lasten skal være ferdig til. 7 betyr klokka 07. La stå tom hvis lasten bare skal være en kuttkandidat for vakten.",
-            "hours_needed_entity": "Hjelper som holder hvor mange timer lasten trenger. Timene legges i de billigste intervallene før fristen.",
+            "hours_needed_entity": "Brukes bare når ladegraden ikke er satt opp. Timene legges i de billigste intervallene før fristen.",
+            "demand_target_entity": "Hjelper som holder hvor mange prosent bilen skal lades til.",
+            "demand_current_entity": "Sensoren som viser bilens ladegrad i prosent. Svarer den ikke, er behovet ukjent og regnes som null — da lades det ikke før den svarer igjen.",
+            "demand_capacity_entity": "Hjelper som holder batteriets størrelse. Sammen med de to feltene over gir den timebehovet: prosentene som mangler, ganger kapasiteten, delt på ladeeffekten. Legg på ti prosent for ladetap.",
             "max_price_entity": "Lasten står over intervaller dyrere enn dette, selv om den da ikke rekker fristen. 0 betyr intet tak.",
             "schedule_enabled_entity": "Slås denne av, slipper planleggeren lasten helt, og du styrer bryteren fritt. Vakten kan fortsatt kutte den."
           }
@@ -404,7 +416,8 @@
             "demand_kwh_per_person_entity": "Energi per person og døgn",
             "demand_target_entity": "Settpunkt (SP)",
             "demand_current_entity": "Målt verdi (MV)",
-            "demand_kwh_per_unit_entity": "Energi per grad"
+            "demand_kwh_per_unit_entity": "Energi per grad",
+            "demand_capacity_entity": "Batterikapasitet (kWh)"
           },
           "data_description": {
             "deadline_entity": "Hjelper som holder timen lasten skal være ferdig til. 7 betyr klokka 07. La stå tom hvis lasten bare skal være en kuttkandidat for vakten.",
@@ -416,7 +429,8 @@
             "demand_kwh_per_person_entity": "Hvor mye hver person bruker i døgnet. For en varmtvannsbereder er 2 kWh et greit utgangspunkt — juster når du ser om tanken går tom.",
             "demand_target_entity": "Hva lasten skal opp på. Sammen med målt verdi (MV) gir dette etterslepet, som legges til reserven.",
             "demand_current_entity": "Hvor den er nå. Svarer ikke sensoren, utelates etterslepet — en død måling teller ikke som null grader.",
-            "demand_kwh_per_unit_entity": "Energi per grad. For en 200-liters bereder: 200 x 4,186 / 3600 = 0,23 kWh/°C."
+            "demand_kwh_per_unit_entity": "Energi per grad. For en 200-liters bereder: 200 x 4,186 / 3600 = 0,23 kWh/°C.",
+            "demand_capacity_entity": "For ladere: batteriets størrelse, når SP og MV er ladegrad i prosent."
           }
         },
         "reconfigure_switch": {
@@ -431,7 +445,8 @@
             "demand_kwh_per_person_entity": "Energi per person og døgn",
             "demand_target_entity": "Settpunkt (SP)",
             "demand_current_entity": "Målt verdi (MV)",
-            "demand_kwh_per_unit_entity": "Energi per grad"
+            "demand_kwh_per_unit_entity": "Energi per grad",
+            "demand_capacity_entity": "Batterikapasitet (kWh)"
           },
           "data_description": {
             "deadline_entity": "Hjelper som holder timen lasten skal være ferdig til. 7 betyr klokka 07. La stå tom hvis lasten bare skal være en kuttkandidat for vakten.",
@@ -443,7 +458,8 @@
             "demand_kwh_per_person_entity": "Hvor mye hver person bruker i døgnet. For en varmtvannsbereder er 2 kWh et greit utgangspunkt — juster når du ser om tanken går tom.",
             "demand_target_entity": "Hva lasten skal opp på. Sammen med målt verdi (MV) gir dette etterslepet, som legges til reserven.",
             "demand_current_entity": "Hvor den er nå. Svarer ikke sensoren, utelates etterslepet — en død måling teller ikke som null grader.",
-            "demand_kwh_per_unit_entity": "Energi per grad. For en 200-liters bereder: 200 x 4,186 / 3600 = 0,23 kWh/°C."
+            "demand_kwh_per_unit_entity": "Energi per grad. For en 200-liters bereder: 200 x 4,186 / 3600 = 0,23 kWh/°C.",
+            "demand_capacity_entity": "For ladere: batteriets størrelse, når SP og MV er ladegrad i prosent."
           }
         }
       }

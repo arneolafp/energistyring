@@ -17,6 +17,7 @@ from typing import Any
 
 from .const import (
     CONF_DEADLINE_ENTITY,
+    CONF_DEMAND_CAPACITY,
     CONF_DEMAND_CURRENT,
     CONF_DEMAND_KWH_PER_PERSON,
     CONF_DEMAND_KWH_PER_UNIT,
@@ -95,9 +96,14 @@ DEMAND_FIELDS: tuple[str, ...] = (
 TYPE_FIELDS: dict[str, tuple[str, ...]] = {
     SUBENTRY_THERMOSTAT: CLIMATE_FIELDS,
     SUBENTRY_WATER_HEATER: (*PLAN_FIELDS, *DEMAND_FIELDS),
+    # Laderen regner behovet av ladegraden: ønsket minus målt, ganger
+    # batteriets kapasitet. Uten de tre feltene gjelder «Timer som trengs».
     SUBENTRY_CHARGER: (
         CONF_DEADLINE_ENTITY,
         CONF_HOURS_ENTITY,
+        CONF_DEMAND_TARGET,
+        CONF_DEMAND_CURRENT,
+        CONF_DEMAND_CAPACITY,
         CONF_MAX_PRICE_ENTITY,
         CONF_SCHEDULE_ENABLED_ENTITY,
     ),
@@ -146,6 +152,10 @@ def classify(data: Mapping[str, Any], title: str = "") -> str:
     entity = str(data.get(CONF_ENTITY, ""))
     if entity.startswith("climate."):
         return SUBENTRY_THERMOSTAT
+    if data.get(CONF_DEMAND_CAPACITY):
+        # Bare et batteri har kapasitet. Sjekkes før behovsfeltene, som
+        # laderen deler to av med berederen.
+        return SUBENTRY_CHARGER
     if any(data.get(key) for key in DEMAND_FIELDS):
         return SUBENTRY_WATER_HEATER
     name = f"{entity} {title}".lower()

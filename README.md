@@ -44,7 +44,7 @@ Hver lasttype har sin egen knapp og sitt eget skjema:
 |---|---|---|
 | **Termostat** | klimaentitet | settpunkt-hjelper, senking ved kutt, laveste temperatur, temperaturkilde |
 | **Varmtvannsbereder** | bryter | frist, timer, vedlikehold, personer, SP og MV for tanken |
-| **Lader** | bryter | frist, timer, pristak |
+| **Lader** | bryter | frist, timer, ladegrad (SP, MV og batterikapasitet), pristak |
 | **Bryter** | bryter | frist, timer, pristak — alt valgfritt |
 
 Prioritet, av/på, antatt effekt og effektsensor er felles.
@@ -53,8 +53,10 @@ Berederen har ikke pristak, og det er med vilje. Et tak og en frist er to
 ordrer som kan motsi hverandre, og taket vinner: i en dyr periode kan
 berederen da bli stående kald i ukevis.
 
-Lader og bryter har foreløpig de samme feltene. Laderen har egen type fordi
-dynamisk ladeeffekt kommer dit.
+Laderen regner timebehovet av ladegraden: ønsket ladegrad minus bilens
+målte, ganger batterikapasiteten, delt på ladeeffekten. Svarer ikke bilens
+sensor, er behovet ukjent og regnes som null. Uten de tre feltene gjelder
+«Timer som trengs», som før. Dynamisk ladeeffekt kommer senere.
 
 **Oppgraderer du fra 1.8 eller eldre,** flyttes lastene av seg selv ved første
 oppstart: klimaentiteter blir termostater, brytere med behovsfelter blir

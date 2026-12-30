@@ -1,7 +1,7 @@
 {
   "domain": "energistyring",
   "name": "Energistyring",
-  "version": "1.9.0",
+  "version": "1.9.1",
   "documentation": "https://github.com/arneolafp/energistyring/blob/main/README.md",
   "codeowners": [
     "@arneolafp"
