@@ -26,6 +26,7 @@ from .const import (
     CONF_DEMAND_MIN_HOURS,
     CONF_DEMAND_PERSONS,
     CONF_DEMAND_TARGET,
+    CONF_POWER_ENTITY,
     CONF_POWER_KW,
     CONF_TARIFF_DAY,
     CONF_TARIFF_DAY_END,
@@ -78,6 +79,7 @@ from .metering import (
     resolve_limit,
 )
 from .load_resolver import LoadResolution, LoadResolver
+from .baseload import BaseloadProfile
 from .load_schedule import ScheduledLoad, plan_loads
 from .load_writer import LoadWriter
 from .price_engine import GridTariff, PriceEngine
@@ -164,7 +166,14 @@ class EnergistyringCoordinator:
             if price_entity
             else None
         )
+        # Målerne til de planlagte lastene: (bryter, effektsensor, kW). Det
+        # de trekker holdes utenfor grunnforbruket som læres.
+        self._planned_meters: list[tuple[str, str | None, float]] = []
         self.scheduled_loads: list[ScheduledLoad] = self._build_scheduled_loads()
+        # Lært forbruk utenom de planlagte lastene, per klokketime. Det er
+        # dette som gjør effektbudsjettet til noe ingen trenger å stille på.
+        self.baseload = BaseloadProfile()
+        self.plan_reserve: float = float(options.get(CONF_PLAN_RESERVE, 0.0) or 0.0)
         self.plan_budget_kw: float | None = None
         self.plan_occupied: dict[datetime, float] = {}
 
@@ -267,6 +276,13 @@ class EnergistyringCoordinator:
             if demand:
                 cfg["auto_calc"] = demand
             loads.append(ScheduledLoad(self.adapter, self.price_engine, cfg))
+            self._planned_meters.append(
+                (
+                    entity,
+                    data.get(CONF_POWER_ENTITY),
+                    float(data.get(CONF_POWER_KW, 0.0) or 0.0),
+                )
+            )
         return loads
 
     @staticmethod
@@ -314,24 +330,63 @@ class EnergistyringCoordinator:
         if not self.scheduled_loads:
             return
         all_slots = self.price_engine.get_all_slots()
-        self.plan_budget_kw = self._plan_budget()
+        budget = self.limit if self.limit > 0 else None
         self.plan_occupied = plan_loads(
-            self.scheduled_loads, now, all_slots, self.plan_budget_kw
+            self.scheduled_loads, now, all_slots, budget, self.reserve_at
         )
+        self.plan_budget_kw = self._plan_budget(now)
         for load in self.scheduled_loads:
             load.submit(now, self.load_resolver)
 
-    def _plan_budget(self) -> float | None:
-        """Effekten de planlagte lastene har å dele på i ett intervall.
+    def reserve_at(self, when: datetime) -> float:
+        """Det alt annet enn de planlagte lastene ventes å trekke da.
+
+        Lært per klokketime. Før en time er lært, brukes tallet fra
+        innstillingene — det er en startverdi, ikke noe å vedlikeholde.
+        """
+        learned = self.baseload.expected(when.hour)
+        return self.plan_reserve if learned is None else learned
+
+    def _plan_budget(self, now: datetime) -> float | None:
+        """Effekten de planlagte lastene har å dele på akkurat nå.
 
         Grensen vakten holder timen under, minus det alt annet ventes å
         trekke. Grensen er kWh i timen, som er det samme tallet som kW i
-        snitt. Uten en grense finnes det ikke noe budsjett.
+        snitt. Uten en grense finnes det ikke noe budsjett. Tallet gjelder
+        denne klokketimen; planen regner hvert intervall for seg.
         """
         if self.limit <= 0:
             return None
-        reserve = float(self.entry.options.get(CONF_PLAN_RESERVE, 0.0) or 0.0)
-        return max(self.limit - reserve, 0.0)
+        return max(self.limit - self.reserve_at(now), 0.0)
+
+    def _planned_draw_kw(self) -> float:
+        """Det de planlagte lastene trekker nå, i kW.
+
+        Effektsensoren når lasten har en som svarer. Ellers merkeeffekten
+        mens bryteren står på — grovt, men bedre enn å la en bereder uten
+        måler bli bokført som grunnforbruk.
+        """
+        total = 0.0
+        for switch, sensor, power_kw in self._planned_meters:
+            measured = self._read_kw(sensor) if sensor else None
+            if measured is not None:
+                total += measured
+                continue
+            state = self.hass.states.get(switch)
+            if state is not None and state.state == "on":
+                total += power_kw
+        return total
+
+    def _read_kw(self, entity_id: str) -> float | None:
+        state = self.hass.states.get(entity_id)
+        if state is None or state.state in ("unknown", "unavailable", None):
+            return None
+        try:
+            value = float(state.state)
+        except (TypeError, ValueError):
+            return None
+        unit = state.attributes.get("unit_of_measurement")
+        return value if unit == "kW" else value / 1000.0
 
     def _resolve_loads(self) -> dict[str, LoadResolution]:
         """Alle bryterlaster noen har en mening om.
@@ -533,6 +588,7 @@ class EnergistyringCoordinator:
             # the gap as zero consumption.
             return
 
+        self.baseload.sample(now, watts / 1000.0, self._planned_draw_kw())
         self.smoother.add(now, watts)
         self.smoothed_watts = self.smoother.mean()
 

@@ -305,9 +305,23 @@ samme. Berederen og laderen havner oppå hverandre i nattens billigste time,
 og vakten må kutte en av dem.
 
 Planleggeren lar dem derfor dele på effekten. Budsjettet er grensen vakten
-holder timen under, minus **forventet øvrig forbruk** (under Vakten i
-innstillingene) — det romvarmen og resten ventes å trekke. Det som er igjen
-er hva de planlagte lastene kan trekke til sammen i ett intervall.
+holder timen under, minus **grunnforbruket** — det romvarmen, matlagingen og
+resten ventes å trekke. Det som er igjen er hva de planlagte lastene kan
+trekke til sammen i ett intervall.
+
+Grunnforbruket læres, det stilles ikke inn. For hver avsluttet klokketime
+tar appen snittet av totalforbruket minus det de planlagte lastene selv
+trakk (effektsensoren deres, eller merkeeffekten mens bryteren sto på), og
+jevner det inn i en profil med 24 timer. De planlagte lastene holdes utenfor
+med vilje: ellers ville berederen som går kl. 04 bli en del av grunnforbruket
+kl. 04, og planen ville flyttet seg bort fra sine egne spor.
+
+Profilen følger med på tre–fire døgn, så den finner selv forskjellen på tom
+og bebodd hytte. En time må være målt minst tre kvarter for å telle.
+`sensor.energistyring_grunnforbruk` viser ventet forbruk denne timen og hele
+profilen, og det er derfra den hentes tilbake etter en omstart. Timer som
+ennå ikke er lært, bruker tallet «øvrig forbruk før det er lært» under
+Vakten.
 
 Lastene tar plass etter tur, og hver velger sine billigste blant
 intervallene det fortsatt er plass i. Den med minst tid til overs velger
@@ -318,9 +332,7 @@ fire døgn på seg kan flytte seg.
 de fulle også, og `over_budget_slots` på lasten teller dem. Da er det vakten
 som rydder i timen, som før.
 
-Med 0 i forventet øvrig forbruk er hele grensen til fordeling, og budsjettet
-binder bare når lastene alene ville sprengt den. Plansensoren viser
-`budget_kw` og `peak_planned_kw`.
+Plansensoren viser `budget_kw` (for timen som løper) og `peak_planned_kw`.
 
 #### Behov i stedet for et tall
 

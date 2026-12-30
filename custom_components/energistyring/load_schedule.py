@@ -25,7 +25,7 @@ import logging
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta
 from math import ceil
-from typing import Any
+from typing import Any, Callable
 
 from .price_engine import PriceEngine, PriceSlot
 
@@ -320,12 +320,15 @@ class ScheduledLoad:
         all_slots: list[PriceSlot] | None = None,
         occupied: dict[datetime, float] | None = None,
         budget_kw: float | None = None,
+        reserve: Callable[[datetime], float] | None = None,
     ) -> None:
         """Regn ut hvilke intervaller lasten skal gå i.
 
         Med `occupied` og `budget_kw` planlegges lasten inn i det som er
         igjen av effekten: intervaller der andre planlagte laster alt har
-        brukt opp budsjettet, velges sist. Se `plan_loads`.
+        brukt opp budsjettet, velges sist. `reserve` er det alt annet
+        ventes å trekke i et intervall, og går av budsjettet før lastene
+        får noe. Se `plan_loads`.
         """
         hours = self.hours_needed
         self.deadline = self.get_deadline(now)
@@ -367,7 +370,10 @@ class ScheduledLoad:
         if occupied is not None and budget_kw is not None and self.power_kw > 0:
             room = [
                 s for s in available
-                if occupied.get(s.start, 0.0) + self.power_kw <= budget_kw + 1e-9
+                if occupied.get(s.start, 0.0)
+                + self.power_kw
+                + (reserve(s.start) if reserve else 0.0)
+                <= budget_kw + 1e-9
             ]
             fits = {s.start for s in room}
             full = [s for s in available if s.start not in fits]
@@ -525,6 +531,7 @@ def plan_loads(
     now: datetime,
     all_slots: list[PriceSlot] | None = None,
     budget_kw: float | None = None,
+    reserve: Callable[[datetime], float] | None = None,
 ) -> dict[datetime, float]:
     """Planlegg lastene sammen, innenfor ett effektbudsjett.
 
@@ -542,11 +549,15 @@ def plan_loads(
     flytte seg nesten hvor som helst. Motsatt rekkefølge ville latt den
     fleksible ta de timene den andre ikke kan være foruten.
 
+    `reserve` gir det alt annet ventes å trekke i intervallet som starter
+    på et gitt tidspunkt. Det går av budsjettet før lastene får noe, så en
+    morgentime med mye romvarme har mindre å dele ut enn en nattetime.
+
     Uten budsjett (None) planlegges hver last for seg, som før. Returnerer
     planlagt effekt per intervall, til innsyn.
     """
     occupied: dict[datetime, float] = {}
     order = sorted(loads, key=lambda load: load.slack_hours(now))
     for load in order:
-        load.update_schedule(now, all_slots, occupied, budget_kw)
+        load.update_schedule(now, all_slots, occupied, budget_kw, reserve)
     return occupied

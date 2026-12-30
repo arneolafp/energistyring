@@ -56,11 +56,11 @@
               "restore_margin": "Hysteresis before restoring (kWh)",
               "min_shed": "Minimum time a load stays shed (seconds)",
               "settle": "Pause after each action (seconds)",
-              "plan_reserve_kw": "Planner: expected other consumption (kW)"
+              "plan_reserve_kw": "Planner: other consumption until learned (kW)"
             },
             "data_description": {
               "smoothing": "Stops a brief spike reading as a trend. 0 disables smoothing.",
-              "plan_reserve_kw": "What everything except the planned loads is expected to draw while they run, typically room heating at night. The limit minus this is the power planned loads share in one interval. Two loads that do not fit together are then placed in separate hours. 0 means the whole limit is available."
+              "plan_reserve_kw": "A starting value, not something to maintain. The app learns what everything except the planned loads draws, per hour of the day, and uses that once the hour is learned. This number only applies to hours it has not seen yet. The limit minus other consumption is the power planned loads share in one interval."
             }
           }
         }
@@ -523,11 +523,11 @@
               "restore_margin": "Hysteresis before restoring (kWh)",
               "min_shed": "Minimum time a load stays shed (seconds)",
               "settle": "Pause after each action (seconds)",
-              "plan_reserve_kw": "Planner: expected other consumption (kW)"
+              "plan_reserve_kw": "Planner: other consumption until learned (kW)"
             },
             "data_description": {
               "smoothing": "Stops a brief spike reading as a trend. 0 disables smoothing.",
-              "plan_reserve_kw": "What everything except the planned loads is expected to draw while they run, typically room heating at night. The limit minus this is the power planned loads share in one interval. Two loads that do not fit together are then placed in separate hours. 0 means the whole limit is available."
+              "plan_reserve_kw": "A starting value, not something to maintain. The app learns what everything except the planned loads draws, per hour of the day, and uses that once the hour is learned. This number only applies to hours it has not seen yet. The limit minus other consumption is the power planned loads share in one interval."
             }
           }
         }

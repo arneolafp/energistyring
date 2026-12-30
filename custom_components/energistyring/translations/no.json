@@ -56,11 +56,11 @@
               "restore_margin": "Hysterese før gjenoppretting (kWh)",
               "min_shed": "Minste tid en last holdes kuttet (sekunder)",
               "settle": "Pause etter hvert inngrep (sekunder)",
-              "plan_reserve_kw": "Planleggeren: forventet øvrig forbruk (kW)"
+              "plan_reserve_kw": "Planleggeren: øvrig forbruk før det er lært (kW)"
             },
             "data_description": {
               "smoothing": "Hindrer at et kort strømrykk leses som en trend. 0 slår av glatting.",
-              "plan_reserve_kw": "Det alt annet enn de planlagte lastene ventes å trekke når de går, typisk romvarmen om natta. Grensen minus dette er effekten planlagte laster har å dele på i ett intervall. To laster som ikke får plass sammen, legges da i hver sine timer. 0 betyr at hele grensen er til fordeling."
+              "plan_reserve_kw": "Startverdi, ikke noe å vedlikeholde. Appen lærer selv hva alt annet enn de planlagte lastene trekker, per klokketime, og bruker det når timen er lært. Dette tallet gjelder bare timer den ennå ikke har sett. Grensen minus øvrig forbruk er effekten planlagte laster har å dele på i ett intervall."
             }
           }
         }
@@ -523,11 +523,11 @@
               "restore_margin": "Hysterese før gjenoppretting (kWh)",
               "min_shed": "Minste tid en last holdes kuttet (sekunder)",
               "settle": "Pause etter hvert inngrep (sekunder)",
-              "plan_reserve_kw": "Planleggeren: forventet øvrig forbruk (kW)"
+              "plan_reserve_kw": "Planleggeren: øvrig forbruk før det er lært (kW)"
             },
             "data_description": {
               "smoothing": "Hindrer at et kort strømrykk leses som en trend. 0 slår av glatting.",
-              "plan_reserve_kw": "Det alt annet enn de planlagte lastene ventes å trekke når de går, typisk romvarmen om natta. Grensen minus dette er effekten planlagte laster har å dele på i ett intervall. To laster som ikke får plass sammen, legges da i hver sine timer. 0 betyr at hele grensen er til fordeling."
+              "plan_reserve_kw": "Startverdi, ikke noe å vedlikeholde. Appen lærer selv hva alt annet enn de planlagte lastene trekker, per klokketime, og bruker det når timen er lært. Dette tallet gjelder bare timer den ennå ikke har sett. Grensen minus øvrig forbruk er effekten planlagte laster har å dele på i ett intervall."
             }
           }
         }

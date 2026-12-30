@@ -58,7 +58,9 @@ async def async_setup_entry(
     # Bare når det finnes priser å planlegge mot. Uten kilde ville sensoren
     # vært en tom rad som later som den betyr noe.
     if coordinator.price_engine is not None:
-        async_add_entities([SchedulePlanSensor(coordinator)])
+        async_add_entities(
+            [SchedulePlanSensor(coordinator), BaseloadSensor(coordinator)]
+        )
 
 
 class LadderSensor(EnergistyringEntity, SensorEntity):
@@ -267,9 +269,9 @@ class SchedulePlanSensor(EnergistyringEntity, SensorEntity):
             attrs["price_now"] = engine.total_price_at(now_dt)
             attrs["spot_now"] = engine.current_price
             attrs["tomorrow_available"] = engine.tomorrow_available
-        # Effektbudsjettet planen delte på, og den høyeste samlede planlagte
-        # effekten i noe intervall. Over budsjettet betyr at en frist gikk
-        # foran.
+        # Effektbudsjettet for timen som løper, og den høyeste samlede
+        # planlagte effekten i noe intervall. Budsjettet varierer med
+        # klokketimen, etter det lærte grunnforbruket.
         budget = getattr(self.coordinator, "plan_budget_kw", None)
         occupied = getattr(self.coordinator, "plan_occupied", {}) or {}
         attrs["budget_kw"] = round(budget, 2) if budget is not None else None
@@ -467,6 +469,46 @@ class MonthPeakSensor(EnergistyringEntity, SensorEntity):
             "date": day,
             "period": peak.period if peak.hour >= 0 else "ukjent",
             "suspect": peak.suspect,
+        }
+
+
+class BaseloadSensor(EnergistyringEntity, SensorEntity, RestoreEntity):
+    """Lært forbruk utenom de planlagte lastene, for timen som løper.
+
+    Profilen for hele døgnet ligger i attributtene, og det er derfra den
+    hentes tilbake etter en omstart. Uten det måtte hver omstart lære
+    døgnet på nytt.
+    """
+
+    _attr_name = "Energistyring grunnforbruk"
+    _attr_icon = "mdi:home-lightning-bolt-outline"
+    _attr_native_unit_of_measurement = "kW"
+    _attr_state_class = SensorStateClass.MEASUREMENT
+    _attr_suggested_display_precision = 2
+
+    def __init__(self, coordinator) -> None:
+        super().__init__(coordinator, "baseload")
+
+    async def async_added_to_hass(self) -> None:
+        await super().async_added_to_hass()
+        last = await self.async_get_last_state()
+        if last is not None:
+            self.coordinator.baseload.restore(last.attributes.get("profile"))
+
+    @property
+    def native_value(self) -> float | None:
+        now = dt_util.as_local(dt_util.utcnow())
+        value = self.coordinator.baseload.expected(now.hour)
+        return None if value is None else round(value, 2)
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        profile = self.coordinator.baseload
+        return {
+            "profile": profile.as_dict(),
+            "learned_hours": profile.learned_hours,
+            # Brukes for timer som ennå ikke er lært.
+            "fallback_kw": self.coordinator.plan_reserve,
         }
 
 

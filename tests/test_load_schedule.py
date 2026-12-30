@@ -937,3 +937,50 @@ class TestEffektbudsjett:
         status = vvb.get_status()
         assert status["power_kw"] == 2.0
         assert status["over_budget_slots"] == 0
+
+
+class TestReserveIBudsjettet:
+    """Grunnforbruket går av budsjettet, time for time."""
+
+    NOW = TestEffektbudsjett.NOW
+
+    @staticmethod
+    def _loads():
+        # Samme frist, så begge vil ha nattens billigste timer.
+        return TestEffektbudsjett()._loads(
+            lader_frist="2026-03-21 06:00:00", lader_hours="3"
+        )
+
+    @staticmethod
+    def _starts(load):
+        return {s.start for s in load.schedule}
+
+    def test_uten_reserve_faar_de_plass_sammen(self):
+        vvb, lader = self._loads()
+        plan_loads([vvb, lader], self.NOW, None, 5.0)
+        assert self._starts(vvb) & self._starts(lader)
+
+    def test_reserve_skyver_laderen_ut_av_berederens_timer(self):
+        """Med 2 kW grunnforbruk er det ikke plass til begge i samme
+        intervall, og laderen finner andre timer før fristen."""
+        vvb, lader = self._loads()
+        plan_loads([vvb, lader], self.NOW, None, 5.0, lambda start: 2.0)
+        assert not (self._starts(vvb) & self._starts(lader))
+        assert lader.over_budget_slots == 0
+        assert len(lader.schedule) == 3
+
+    def test_reserve_bare_i_en_time_stenger_bare_den(self):
+        vvb, lader = self._loads()
+        plan_loads([vvb, lader], self.NOW, None, 5.0)
+        felles = sorted(self._starts(vvb) & self._starts(lader))
+        stengt = felles[0].hour
+        assert any(s.hour != stengt for s in felles)
+
+        vvb, lader = self._loads()
+        plan_loads(
+            [vvb, lader], self.NOW, None, 5.0,
+            lambda start: 2.0 if start.hour == stengt else 0.0,
+        )
+        sammen = self._starts(vvb) & self._starts(lader)
+        assert sammen
+        assert all(s.hour != stengt for s in sammen)
