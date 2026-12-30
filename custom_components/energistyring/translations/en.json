@@ -69,6 +69,256 @@
     }
   },
   "config_subentries": {
+    "thermostat": {
+      "title": "Thermostat",
+      "initiate_flow": {
+        "user": "Add thermostat"
+      },
+      "entry_type": "Thermostat",
+      "step": {
+        "user": {
+          "title": "Add thermostat",
+          "description": "A room that holds a temperature. The guard lowers the setpoint a few degrees instead of switching off. Lowest priority is shed first.",
+          "data": {
+            "entity": "Thermostat",
+            "priority": "Priority (1 = shed first)",
+            "enabled": "Included in ladder",
+            "power_kw": "Estimated power (kW)",
+            "power_entity": "Power sensor (optional)",
+            "setpoint_entity": "Setpoint helper (optional)",
+            "reduce_degrees": "Reduction when shed (°C)",
+            "min_temp": "Lowest allowed temperature (°C)",
+            "temp_entity": "Temperature source (optional)",
+            "external_setpoint": "Setpoint is controlled elsewhere"
+          },
+          "data_description": {
+            "entity": "The climate entity that controls the room.",
+            "power_kw": "Used only when no power sensor is available.",
+            "power_entity": "When power is measured, the measurement is used instead of the estimate.",
+            "setpoint_entity": "Lets the guard restore whatever the heating control decided, instead of a stale value.",
+            "min_temp": "The climate entity's own lower bound. The heat pump refuses below 16.",
+            "temp_entity": "Use when the thermostat's own reading is not the room it heats.",
+            "external_setpoint": "Turn on when another automation writes the setpoint. The load is then cut by switching it off, because a nudge would be overwritten."
+          }
+        },
+        "reconfigure": {
+          "title": "Edit thermostat",
+          "description": "A room that holds a temperature. The guard lowers the setpoint a few degrees instead of switching off. Lowest priority is shed first.",
+          "data": {
+            "entity": "Thermostat",
+            "priority": "Priority (1 = shed first)",
+            "enabled": "Included in ladder",
+            "power_kw": "Estimated power (kW)",
+            "power_entity": "Power sensor (optional)",
+            "setpoint_entity": "Setpoint helper (optional)",
+            "reduce_degrees": "Reduction when shed (°C)",
+            "min_temp": "Lowest allowed temperature (°C)",
+            "temp_entity": "Temperature source (optional)",
+            "external_setpoint": "Setpoint is controlled elsewhere"
+          },
+          "data_description": {
+            "entity": "The climate entity that controls the room.",
+            "power_kw": "Used only when no power sensor is available.",
+            "power_entity": "When power is measured, the measurement is used instead of the estimate.",
+            "setpoint_entity": "Lets the guard restore whatever the heating control decided, instead of a stale value.",
+            "min_temp": "The climate entity's own lower bound. The heat pump refuses below 16.",
+            "temp_entity": "Use when the thermostat's own reading is not the room it heats.",
+            "external_setpoint": "Turn on when another automation writes the setpoint. The load is then cut by switching it off, because a nudge would be overwritten."
+          }
+        }
+      }
+    },
+    "water_heater": {
+      "title": "Water heater",
+      "initiate_flow": {
+        "user": "Add water heater"
+      },
+      "entry_type": "Water heater",
+      "step": {
+        "user": {
+          "title": "Add water heater",
+          "description": "A water heater that must have enough hot water by a deadline. The hours are placed in the cheapest intervals of the day. The water heater has no price cap: it must always meet the deadline.",
+          "data": {
+            "entity": "Water heater",
+            "priority": "Priority (1 = shed first)",
+            "enabled": "Included in ladder",
+            "power_kw": "Estimated power (kW)",
+            "power_entity": "Power sensor (optional)",
+            "deadline_entity": "Deadline — hour of day",
+            "hours_needed_entity": "Hours needed",
+            "schedule_enabled_entity": "Scheduling on/off",
+            "demand_min_hours_entity": "Maintenance — hours per day",
+            "demand_persons_entity": "Number of people",
+            "demand_kwh_per_person_entity": "Energy per person per day",
+            "demand_target_entity": "Setpoint (SP)",
+            "demand_current_entity": "Measured value (MV)",
+            "demand_kwh_per_unit_entity": "Energy per degree"
+          },
+          "data_description": {
+            "entity": "The switch that turns the water heater on and off.",
+            "power_kw": "Used only when no power sensor is available.",
+            "power_entity": "When power is measured, the measurement is used instead of the estimate.",
+            "deadline_entity": "Helper holding the hour the load must be done by. 7 means 07:00. Leave empty if the load should only be a shed candidate.",
+            "hours_needed_entity": "Helper holding how many hours the load needs. They are placed in the cheapest slots before the deadline.",
+            "schedule_enabled_entity": "Turn this off and the scheduler releases the load entirely. The guard can still shed it.",
+            "demand_min_hours_entity": "Hours the load runs regardless, also when nobody is there, placed in the cheapest slots. Keeps the tank warm so arrival does not demand a full reheat on top of space heating. With people there the reserve is already larger and the floor does not bind. 0 turns maintenance off.",
+            "demand_persons_entity": "Set this and the hours are computed rather than read from 'Hours needed'. The reserve follows occupancy: an empty cabin draws no hot water.",
+            "demand_kwh_per_person_entity": "How much each person uses per day. For a hot water tank, 2 kWh is a fair starting point — adjust once you see whether it runs dry.",
+            "demand_target_entity": "What the load should reach. With the measured value (MV) this gives the deficit, which is added to the reserve.",
+            "demand_current_entity": "Where it is now. If the sensor does not answer, the deficit is left out — a dead reading is not zero degrees.",
+            "demand_kwh_per_unit_entity": "Energy per degree. For a 200 litre tank: 200 x 4.186 / 3600 = 0.23 kWh/°C."
+          }
+        },
+        "reconfigure": {
+          "title": "Edit water heater",
+          "description": "A water heater that must have enough hot water by a deadline. The hours are placed in the cheapest intervals of the day. The water heater has no price cap: it must always meet the deadline.",
+          "data": {
+            "entity": "Water heater",
+            "priority": "Priority (1 = shed first)",
+            "enabled": "Included in ladder",
+            "power_kw": "Estimated power (kW)",
+            "power_entity": "Power sensor (optional)",
+            "deadline_entity": "Deadline — hour of day",
+            "hours_needed_entity": "Hours needed",
+            "schedule_enabled_entity": "Scheduling on/off",
+            "demand_min_hours_entity": "Maintenance — hours per day",
+            "demand_persons_entity": "Number of people",
+            "demand_kwh_per_person_entity": "Energy per person per day",
+            "demand_target_entity": "Setpoint (SP)",
+            "demand_current_entity": "Measured value (MV)",
+            "demand_kwh_per_unit_entity": "Energy per degree"
+          },
+          "data_description": {
+            "entity": "The switch that turns the water heater on and off.",
+            "power_kw": "Used only when no power sensor is available.",
+            "power_entity": "When power is measured, the measurement is used instead of the estimate.",
+            "deadline_entity": "Helper holding the hour the load must be done by. 7 means 07:00. Leave empty if the load should only be a shed candidate.",
+            "hours_needed_entity": "Helper holding how many hours the load needs. They are placed in the cheapest slots before the deadline.",
+            "schedule_enabled_entity": "Turn this off and the scheduler releases the load entirely. The guard can still shed it.",
+            "demand_min_hours_entity": "Hours the load runs regardless, also when nobody is there, placed in the cheapest slots. Keeps the tank warm so arrival does not demand a full reheat on top of space heating. With people there the reserve is already larger and the floor does not bind. 0 turns maintenance off.",
+            "demand_persons_entity": "Set this and the hours are computed rather than read from 'Hours needed'. The reserve follows occupancy: an empty cabin draws no hot water.",
+            "demand_kwh_per_person_entity": "How much each person uses per day. For a hot water tank, 2 kWh is a fair starting point — adjust once you see whether it runs dry.",
+            "demand_target_entity": "What the load should reach. With the measured value (MV) this gives the deficit, which is added to the reserve.",
+            "demand_current_entity": "Where it is now. If the sensor does not answer, the deficit is left out — a dead reading is not zero degrees.",
+            "demand_kwh_per_unit_entity": "Energy per degree. For a 200 litre tank: 200 x 4.186 / 3600 = 0.23 kWh/°C."
+          }
+        }
+      }
+    },
+    "charger": {
+      "title": "Charger",
+      "initiate_flow": {
+        "user": "Add charger"
+      },
+      "entry_type": "Charger",
+      "step": {
+        "user": {
+          "title": "Add charger",
+          "description": "A charger that must run a number of hours before a deadline. The hours are placed in the cheapest intervals of the day.",
+          "data": {
+            "entity": "Charger",
+            "priority": "Priority (1 = shed first)",
+            "enabled": "Included in ladder",
+            "power_kw": "Estimated power (kW)",
+            "power_entity": "Power sensor (optional)",
+            "deadline_entity": "Deadline — hour of day",
+            "hours_needed_entity": "Hours needed",
+            "max_price_entity": "Price cap",
+            "schedule_enabled_entity": "Scheduling on/off"
+          },
+          "data_description": {
+            "entity": "The switch that turns the charger on and off.",
+            "power_kw": "Used only when no power sensor is available.",
+            "power_entity": "When power is measured, the measurement is used instead of the estimate.",
+            "deadline_entity": "Helper holding the hour the load must be done by. 7 means 07:00. Leave empty if the load should only be a shed candidate.",
+            "hours_needed_entity": "Helper holding how many hours the load needs. They are placed in the cheapest slots before the deadline.",
+            "max_price_entity": "The load skips slots dearer than this, even if it then misses the deadline. 0 means no cap.",
+            "schedule_enabled_entity": "Turn this off and the scheduler releases the load entirely. The guard can still shed it."
+          }
+        },
+        "reconfigure": {
+          "title": "Edit charger",
+          "description": "A charger that must run a number of hours before a deadline. The hours are placed in the cheapest intervals of the day.",
+          "data": {
+            "entity": "Charger",
+            "priority": "Priority (1 = shed first)",
+            "enabled": "Included in ladder",
+            "power_kw": "Estimated power (kW)",
+            "power_entity": "Power sensor (optional)",
+            "deadline_entity": "Deadline — hour of day",
+            "hours_needed_entity": "Hours needed",
+            "max_price_entity": "Price cap",
+            "schedule_enabled_entity": "Scheduling on/off"
+          },
+          "data_description": {
+            "entity": "The switch that turns the charger on and off.",
+            "power_kw": "Used only when no power sensor is available.",
+            "power_entity": "When power is measured, the measurement is used instead of the estimate.",
+            "deadline_entity": "Helper holding the hour the load must be done by. 7 means 07:00. Leave empty if the load should only be a shed candidate.",
+            "hours_needed_entity": "Helper holding how many hours the load needs. They are placed in the cheapest slots before the deadline.",
+            "max_price_entity": "The load skips slots dearer than this, even if it then misses the deadline. 0 means no cap.",
+            "schedule_enabled_entity": "Turn this off and the scheduler releases the load entirely. The guard can still shed it."
+          }
+        }
+      }
+    },
+    "switch": {
+      "title": "Switch",
+      "initiate_flow": {
+        "user": "Add switch"
+      },
+      "entry_type": "Switch",
+      "step": {
+        "user": {
+          "title": "Add switch",
+          "description": "A load that can only be switched on and off. Without a deadline it is purely a shed candidate for the guard.",
+          "data": {
+            "entity": "Switch",
+            "priority": "Priority (1 = shed first)",
+            "enabled": "Included in ladder",
+            "power_kw": "Estimated power (kW)",
+            "power_entity": "Power sensor (optional)",
+            "deadline_entity": "Deadline — hour of day",
+            "hours_needed_entity": "Hours needed",
+            "max_price_entity": "Price cap",
+            "schedule_enabled_entity": "Scheduling on/off"
+          },
+          "data_description": {
+            "entity": "The switch that turns the load on and off.",
+            "power_kw": "Used only when no power sensor is available.",
+            "power_entity": "When power is measured, the measurement is used instead of the estimate.",
+            "deadline_entity": "Helper holding the hour the load must be done by. 7 means 07:00. Leave empty if the load should only be a shed candidate.",
+            "hours_needed_entity": "Helper holding how many hours the load needs. They are placed in the cheapest slots before the deadline.",
+            "max_price_entity": "The load skips slots dearer than this, even if it then misses the deadline. 0 means no cap.",
+            "schedule_enabled_entity": "Turn this off and the scheduler releases the load entirely. The guard can still shed it."
+          }
+        },
+        "reconfigure": {
+          "title": "Edit switch",
+          "description": "A load that can only be switched on and off. Without a deadline it is purely a shed candidate for the guard.",
+          "data": {
+            "entity": "Switch",
+            "priority": "Priority (1 = shed first)",
+            "enabled": "Included in ladder",
+            "power_kw": "Estimated power (kW)",
+            "power_entity": "Power sensor (optional)",
+            "deadline_entity": "Deadline — hour of day",
+            "hours_needed_entity": "Hours needed",
+            "max_price_entity": "Price cap",
+            "schedule_enabled_entity": "Scheduling on/off"
+          },
+          "data_description": {
+            "entity": "The switch that turns the load on and off.",
+            "power_kw": "Used only when no power sensor is available.",
+            "power_entity": "When power is measured, the measurement is used instead of the estimate.",
+            "deadline_entity": "Helper holding the hour the load must be done by. 7 means 07:00. Leave empty if the load should only be a shed candidate.",
+            "hours_needed_entity": "Helper holding how many hours the load needs. They are placed in the cheapest slots before the deadline.",
+            "max_price_entity": "The load skips slots dearer than this, even if it then misses the deadline. 0 means no cap.",
+            "schedule_enabled_entity": "Turn this off and the scheduler releases the load entirely. The guard can still shed it."
+          }
+        }
+      }
+    },
     "load": {
       "title": "Load",
       "initiate_flow": {

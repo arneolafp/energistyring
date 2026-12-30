@@ -78,6 +78,16 @@ from .const import (
     SUBENTRY_LOAD,
 )
 from .datasources import flatten_sections, split_token
+from .load_types import (
+    LOAD_TYPES,
+    SUBENTRY_CHARGER,
+    SUBENTRY_SWITCH,
+    SUBENTRY_THERMOSTAT,
+    SUBENTRY_WATER_HEATER,
+    TYPE_DOMAIN,
+    TYPE_FIELDS,
+    clean_for_type,
+)
 from .grid_providers import PROVIDER_NONE, PROVIDERS
 
 
@@ -107,15 +117,19 @@ def _prefill(key: str, defaults: dict[str, Any]) -> dict[str, Any]:
     return {"suggested_value": value} if value is not None else {}
 
 
-def _base_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
+def _base_schema(
+    defaults: dict[str, Any] | None = None,
+    domain: str | list[str] | None = None,
+) -> vol.Schema:
     """Feltene som gjelder enhver last, uansett om den er bryter eller varme."""
     d = defaults or {}
+    domain = domain or ["switch", "climate"]
     return vol.Schema(
         {
             vol.Required(
                 CONF_ENTITY, description=_prefill(CONF_ENTITY, d)
             ): selector.EntitySelector(
-                selector.EntitySelectorConfig(domain=["switch", "climate"])
+                selector.EntitySelectorConfig(domain=domain)
             ),
             vol.Required(
                 CONF_PRIORITY, default=d.get(CONF_PRIORITY, DEFAULT_PRIORITY)
@@ -250,6 +264,22 @@ def _switch_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
             ),
         }
     )
+
+
+def _type_schema(load_type: str, defaults: dict[str, Any] | None = None) -> vol.Schema:
+    """Ett skjema per lasttype: de felles feltene, og typens egne.
+
+    Feltene hentes fra de to skjemaene som alt finnes, så en velger er
+    definert ett sted. Typen bestemmer bare hvilke som er med, og rekkefølgen.
+    """
+    d = defaults or {}
+    fields: dict[Any, Any] = dict(_base_schema(d, TYPE_DOMAIN[load_type]).schema)
+    pool = {**_climate_schema(d).schema, **_switch_schema(d).schema}
+    by_key = {str(marker): marker for marker in pool}
+    for key in TYPE_FIELDS[load_type]:
+        marker = by_key[key]
+        fields[marker] = pool[marker]
+    return vol.Schema(fields)
 
 
 def _box(low: float, high: float, step: float) -> selector.NumberSelector:
@@ -415,7 +445,18 @@ class EnergistyringConfigFlow(ConfigFlow, domain=DOMAIN):
     def async_get_supported_subentry_types(
         cls, config_entry: ConfigEntry
     ) -> dict[str, type[ConfigSubentryFlow]]:
-        return {SUBENTRY_LOAD: LoadSubentryFlowHandler}
+        types: dict[str, type[ConfigSubentryFlow]] = {
+            key: TYPE_HANDLERS[key] for key in LOAD_TYPES
+        }
+        # Den gamle typen tilbys bare så lenge noe fortsatt ligger på den —
+        # altså hvis en flytting ikke gikk. Ellers ville «Legg til last»
+        # stått som en femte knapp uten mening.
+        if any(
+            sub.subentry_type == SUBENTRY_LOAD
+            for sub in config_entry.subentries.values()
+        ):
+            types[SUBENTRY_LOAD] = LoadSubentryFlowHandler
+        return types
 
 
 class EnergistyringOptionsFlow(OptionsFlow):
@@ -575,3 +616,66 @@ class LoadSubentryFlowHandler(ConfigSubentryFlow):
                 data=self._data,
             )
         return self.async_create_entry(title=title, data=self._data)
+
+
+class TypedLoadFlowHandler(ConfigSubentryFlow):
+    """Legg til eller endre én last av en bestemt type. Ett steg.
+
+    Typen er valgt idet knappen trykkes, så skjemaet trenger ikke spørre seg
+    fram. Underklassene setter bare `load_type`.
+    """
+
+    load_type: str = SUBENTRY_SWITCH
+
+    async def async_step_user(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        if user_input is None:
+            return self.async_show_form(
+                step_id="user", data_schema=_type_schema(self.load_type)
+            )
+        data = clean_for_type(self.load_type, user_input)
+        return self.async_create_entry(title=_title_for(self.hass, data), data=data)
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> SubentryFlowResult:
+        subentry = self._get_reconfigure_subentry()
+        if user_input is None:
+            return self.async_show_form(
+                step_id="reconfigure",
+                data_schema=_type_schema(self.load_type, dict(subentry.data)),
+            )
+        # Bare det skjemaet sendte. Et tømt felt uteblir fra svaret, og skal
+        # da bli tomt — ikke falle tilbake på det som var lagret.
+        data = clean_for_type(self.load_type, user_input)
+        return self.async_update_and_abort(
+            self._get_entry(),
+            subentry,
+            title=_title_for(self.hass, data),
+            data=data,
+        )
+
+
+class ThermostatFlowHandler(TypedLoadFlowHandler):
+    load_type = SUBENTRY_THERMOSTAT
+
+
+class WaterHeaterFlowHandler(TypedLoadFlowHandler):
+    load_type = SUBENTRY_WATER_HEATER
+
+
+class ChargerFlowHandler(TypedLoadFlowHandler):
+    load_type = SUBENTRY_CHARGER
+
+
+class SwitchFlowHandler(TypedLoadFlowHandler):
+    load_type = SUBENTRY_SWITCH
+
+
+TYPE_HANDLERS: dict[str, type[ConfigSubentryFlow]] = {
+    SUBENTRY_THERMOSTAT: ThermostatFlowHandler,
+    SUBENTRY_WATER_HEATER: WaterHeaterFlowHandler,
+    SUBENTRY_CHARGER: ChargerFlowHandler,
+    SUBENTRY_SWITCH: SwitchFlowHandler,
+}

@@ -16,6 +16,7 @@ from homeassistant.helpers.event import (
 from homeassistant.helpers.start import async_at_started
 from homeassistant.util import dt as dt_util
 
+from .load_types import LOAD_SUBENTRY_TYPES
 from .const import (
     CONF_DEADLINE_ENTITY,
     CONF_DEMAND_CURRENT,
@@ -39,7 +40,6 @@ from .const import (
     CONF_MAX_PRICE_ENTITY,
     CONF_PRICE_ENTITY,
     CONF_SCHEDULE_ENABLED_ENTITY,
-    SUBENTRY_LOAD,
     CONF_INTERVAL,
     CONF_MARGIN,
     CONF_MIN_SHED,
@@ -241,7 +241,7 @@ class EnergistyringCoordinator:
 
         loads: list[ScheduledLoad] = []
         for sub in self.entry.subentries.values():
-            if sub.subentry_type != SUBENTRY_LOAD:
+            if sub.subentry_type not in LOAD_SUBENTRY_TYPES:
                 continue
             data = dict(sub.data)
             entity = data.get(CONF_ENTITY, "")

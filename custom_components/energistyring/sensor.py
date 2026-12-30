@@ -33,8 +33,8 @@ from .const import (
     DEFAULT_PRIORITY,
     DEFAULT_REDUCE_DEGREES,
     DOMAIN,
-    SUBENTRY_LOAD,
 )
+from .load_types import LOAD_SUBENTRY_TYPES
 
 
 async def async_setup_entry(
@@ -77,7 +77,7 @@ class LadderSensor(EnergistyringEntity, SensorEntity):
         return [
             dict(sub.data)
             for sub in self._entry.subentries.values()
-            if sub.subentry_type == SUBENTRY_LOAD
+            if sub.subentry_type in LOAD_SUBENTRY_TYPES
         ]
 
     @property

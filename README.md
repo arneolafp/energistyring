@@ -35,11 +35,35 @@ legges til — uten en config entry laster HA ingenting.
 
 **Oppsett:** Innstillinger → Enheter og tjenester → Legg til integrasjon →
 Energistyring. Velg effektsensoren fra måleren og hvilket effekttrinn du styrer
-mot. Legg deretter til én last per forbruker med **Legg til last**: prioritet
-(1 kuttes først), av/på, og valgfritt effektsensor og settpunkt-hjelper.
-Laster som deler prioritet kuttes sammen.
+mot. Legg deretter til én last per forbruker. Laster som deler prioritet
+kuttes sammen, og laveste prioritet kuttes først.
 
-Skal en bryterlast i tillegg legges i døgnets billigste timer, se
+Hver lasttype har sin egen knapp og sitt eget skjema:
+
+| Type | Styrer | Egne felter |
+|---|---|---|
+| **Termostat** | klimaentitet | settpunkt-hjelper, senking ved kutt, laveste temperatur, temperaturkilde |
+| **Varmtvannsbereder** | bryter | frist, timer, vedlikehold, personer, SP og MV for tanken |
+| **Lader** | bryter | frist, timer, pristak |
+| **Bryter** | bryter | frist, timer, pristak — alt valgfritt |
+
+Prioritet, av/på, antatt effekt og effektsensor er felles.
+
+Berederen har ikke pristak, og det er med vilje. Et tak og en frist er to
+ordrer som kan motsi hverandre, og taket vinner: i en dyr periode kan
+berederen da bli stående kald i ukevis.
+
+Lader og bryter har foreløpig de samme feltene. Laderen har egen type fordi
+dynamisk ladeeffekt kommer dit.
+
+**Oppgraderer du fra 1.8 eller eldre,** flyttes lastene av seg selv ved første
+oppstart: klimaentiteter blir termostater, brytere med behovsfelter blir
+beredere, brytere som heter noe med lader blir ladere, og resten brytere.
+Loggen sier hva hver last ble. En lader som ikke ble kjent igjen står som
+bryter og mister ingenting; slett den og legg den inn som lader hvis du vil
+ha riktig merkelapp.
+
+Hvordan timene legges i døgnets billigste intervaller står under
 [Prisplanlegging](#prisplanlegging).
 
 Innstillingene har tre seksjoner:

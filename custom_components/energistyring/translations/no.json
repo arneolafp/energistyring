@@ -69,6 +69,256 @@
     }
   },
   "config_subentries": {
+    "thermostat": {
+      "title": "Termostat",
+      "initiate_flow": {
+        "user": "Legg til termostat"
+      },
+      "entry_type": "Termostat",
+      "step": {
+        "user": {
+          "title": "Legg til termostat",
+          "description": "Et rom som holder en temperatur. Vakten senker settpunktet noen grader i stedet for å slå av. Laveste prioritet kuttes først.",
+          "data": {
+            "entity": "Termostat",
+            "priority": "Prioritet (1 = kuttes først)",
+            "enabled": "Med i trappa",
+            "power_kw": "Antatt effekt (kW)",
+            "power_entity": "Effektsensor (valgfri)",
+            "setpoint_entity": "Settpunkt-hjelper (valgfri)",
+            "reduce_degrees": "Senking ved kutt (°C)",
+            "min_temp": "Laveste tillatte temperatur (°C)",
+            "temp_entity": "Temperaturkilde (valgfri)",
+            "external_setpoint": "Settpunktet styres av noe annet"
+          },
+          "data_description": {
+            "entity": "Klimaentiteten som styrer rommet.",
+            "power_kw": "Brukes bare når det ikke finnes effektsensor.",
+            "power_entity": "Måles effekten, brukes den i stedet for anslaget.",
+            "setpoint_entity": "Lar vakten gjenopprette det varmestyringen har bestemt, i stedet for en utdatert verdi.",
+            "min_temp": "Klimaentitetens egen nedre grense. Varmepumpa nekter under 16.",
+            "temp_entity": "Brukes når termostatens egen måling ikke er rommet. Badets termostat står i gangen; uten dette vernet vakten gangen og trodde den vernet badet.",
+            "external_setpoint": "Slå på når en annen automasjon skriver settpunktet, som hysteresen på badet. Da kuttes lasten med av i stedet for en senking — en senking ville blitt overskrevet innen minuttet."
+          }
+        },
+        "reconfigure": {
+          "title": "Endre termostat",
+          "description": "Et rom som holder en temperatur. Vakten senker settpunktet noen grader i stedet for å slå av. Laveste prioritet kuttes først.",
+          "data": {
+            "entity": "Termostat",
+            "priority": "Prioritet (1 = kuttes først)",
+            "enabled": "Med i trappa",
+            "power_kw": "Antatt effekt (kW)",
+            "power_entity": "Effektsensor (valgfri)",
+            "setpoint_entity": "Settpunkt-hjelper (valgfri)",
+            "reduce_degrees": "Senking ved kutt (°C)",
+            "min_temp": "Laveste tillatte temperatur (°C)",
+            "temp_entity": "Temperaturkilde (valgfri)",
+            "external_setpoint": "Settpunktet styres av noe annet"
+          },
+          "data_description": {
+            "entity": "Klimaentiteten som styrer rommet.",
+            "power_kw": "Brukes bare når det ikke finnes effektsensor.",
+            "power_entity": "Måles effekten, brukes den i stedet for anslaget.",
+            "setpoint_entity": "Lar vakten gjenopprette det varmestyringen har bestemt, i stedet for en utdatert verdi.",
+            "min_temp": "Klimaentitetens egen nedre grense. Varmepumpa nekter under 16.",
+            "temp_entity": "Brukes når termostatens egen måling ikke er rommet. Badets termostat står i gangen; uten dette vernet vakten gangen og trodde den vernet badet.",
+            "external_setpoint": "Slå på når en annen automasjon skriver settpunktet, som hysteresen på badet. Da kuttes lasten med av i stedet for en senking — en senking ville blitt overskrevet innen minuttet."
+          }
+        }
+      }
+    },
+    "water_heater": {
+      "title": "Varmtvannsbereder",
+      "initiate_flow": {
+        "user": "Legg til bereder"
+      },
+      "entry_type": "Varmtvannsbereder",
+      "step": {
+        "user": {
+          "title": "Legg til bereder",
+          "description": "En bereder som skal ha nok varmt vann til en frist. Timene legges i døgnets billigste intervaller. Berederen har ikke pristak: den skal alltid rekke fristen.",
+          "data": {
+            "entity": "Varmtvannsbereder",
+            "priority": "Prioritet (1 = kuttes først)",
+            "enabled": "Med i trappa",
+            "power_kw": "Antatt effekt (kW)",
+            "power_entity": "Effektsensor (valgfri)",
+            "deadline_entity": "Frist — klokketime",
+            "hours_needed_entity": "Timer som trengs",
+            "schedule_enabled_entity": "Av/på for planleggingen",
+            "demand_min_hours_entity": "Vedlikehold — timer i døgnet",
+            "demand_persons_entity": "Antall personer",
+            "demand_kwh_per_person_entity": "Energi per person og døgn",
+            "demand_target_entity": "Settpunkt (SP)",
+            "demand_current_entity": "Målt verdi (MV)",
+            "demand_kwh_per_unit_entity": "Energi per grad"
+          },
+          "data_description": {
+            "entity": "Bryteren som slår berederen av og på.",
+            "power_kw": "Brukes bare når det ikke finnes effektsensor.",
+            "power_entity": "Måles effekten, brukes den i stedet for anslaget.",
+            "deadline_entity": "Hjelper som holder timen lasten skal være ferdig til. 7 betyr klokka 07. La stå tom hvis lasten bare skal være en kuttkandidat for vakten.",
+            "hours_needed_entity": "Hjelper som holder hvor mange timer lasten trenger. Timene legges i de billigste intervallene før fristen.",
+            "schedule_enabled_entity": "Slås denne av, slipper planleggeren lasten helt, og du styrer bryteren fritt. Vakten kan fortsatt kutte den.",
+            "demand_min_hours_entity": "Timene lasten skal gå uansett, også når hytta er tom, lagt i de billigste intervallene. Holder tanken lunken, så ankomsten ikke krever full oppvarming oppå romvarmen. Er det folk der, er reserven allerede større, og gulvet binder ikke. 0 slår av vedlikeholdet.",
+            "demand_persons_entity": "Settes dette, regnes timebehovet ut i stedet for å leses av «Timer som trengs». Reserven følger belegget: en tom hytte tapper ikke varmtvann.",
+            "demand_kwh_per_person_entity": "Hvor mye hver person bruker i døgnet. For en varmtvannsbereder er 2 kWh et greit utgangspunkt — juster når du ser om tanken går tom.",
+            "demand_target_entity": "Hva lasten skal opp på. Sammen med målt verdi (MV) gir dette etterslepet, som legges til reserven.",
+            "demand_current_entity": "Hvor den er nå. Svarer ikke sensoren, utelates etterslepet — en død måling teller ikke som null grader.",
+            "demand_kwh_per_unit_entity": "Energi per grad. For en 200-liters bereder: 200 x 4,186 / 3600 = 0,23 kWh/°C."
+          }
+        },
+        "reconfigure": {
+          "title": "Endre bereder",
+          "description": "En bereder som skal ha nok varmt vann til en frist. Timene legges i døgnets billigste intervaller. Berederen har ikke pristak: den skal alltid rekke fristen.",
+          "data": {
+            "entity": "Varmtvannsbereder",
+            "priority": "Prioritet (1 = kuttes først)",
+            "enabled": "Med i trappa",
+            "power_kw": "Antatt effekt (kW)",
+            "power_entity": "Effektsensor (valgfri)",
+            "deadline_entity": "Frist — klokketime",
+            "hours_needed_entity": "Timer som trengs",
+            "schedule_enabled_entity": "Av/på for planleggingen",
+            "demand_min_hours_entity": "Vedlikehold — timer i døgnet",
+            "demand_persons_entity": "Antall personer",
+            "demand_kwh_per_person_entity": "Energi per person og døgn",
+            "demand_target_entity": "Settpunkt (SP)",
+            "demand_current_entity": "Målt verdi (MV)",
+            "demand_kwh_per_unit_entity": "Energi per grad"
+          },
+          "data_description": {
+            "entity": "Bryteren som slår berederen av og på.",
+            "power_kw": "Brukes bare når det ikke finnes effektsensor.",
+            "power_entity": "Måles effekten, brukes den i stedet for anslaget.",
+            "deadline_entity": "Hjelper som holder timen lasten skal være ferdig til. 7 betyr klokka 07. La stå tom hvis lasten bare skal være en kuttkandidat for vakten.",
+            "hours_needed_entity": "Hjelper som holder hvor mange timer lasten trenger. Timene legges i de billigste intervallene før fristen.",
+            "schedule_enabled_entity": "Slås denne av, slipper planleggeren lasten helt, og du styrer bryteren fritt. Vakten kan fortsatt kutte den.",
+            "demand_min_hours_entity": "Timene lasten skal gå uansett, også når hytta er tom, lagt i de billigste intervallene. Holder tanken lunken, så ankomsten ikke krever full oppvarming oppå romvarmen. Er det folk der, er reserven allerede større, og gulvet binder ikke. 0 slår av vedlikeholdet.",
+            "demand_persons_entity": "Settes dette, regnes timebehovet ut i stedet for å leses av «Timer som trengs». Reserven følger belegget: en tom hytte tapper ikke varmtvann.",
+            "demand_kwh_per_person_entity": "Hvor mye hver person bruker i døgnet. For en varmtvannsbereder er 2 kWh et greit utgangspunkt — juster når du ser om tanken går tom.",
+            "demand_target_entity": "Hva lasten skal opp på. Sammen med målt verdi (MV) gir dette etterslepet, som legges til reserven.",
+            "demand_current_entity": "Hvor den er nå. Svarer ikke sensoren, utelates etterslepet — en død måling teller ikke som null grader.",
+            "demand_kwh_per_unit_entity": "Energi per grad. For en 200-liters bereder: 200 x 4,186 / 3600 = 0,23 kWh/°C."
+          }
+        }
+      }
+    },
+    "charger": {
+      "title": "Lader",
+      "initiate_flow": {
+        "user": "Legg til lader"
+      },
+      "entry_type": "Lader",
+      "step": {
+        "user": {
+          "title": "Legg til lader",
+          "description": "En lader som skal gå et antall timer før en frist. Timene legges i døgnets billigste intervaller.",
+          "data": {
+            "entity": "Lader",
+            "priority": "Prioritet (1 = kuttes først)",
+            "enabled": "Med i trappa",
+            "power_kw": "Antatt effekt (kW)",
+            "power_entity": "Effektsensor (valgfri)",
+            "deadline_entity": "Frist — klokketime",
+            "hours_needed_entity": "Timer som trengs",
+            "max_price_entity": "Pristak",
+            "schedule_enabled_entity": "Av/på for planleggingen"
+          },
+          "data_description": {
+            "entity": "Bryteren som slår laderen av og på.",
+            "power_kw": "Brukes bare når det ikke finnes effektsensor.",
+            "power_entity": "Måles effekten, brukes den i stedet for anslaget.",
+            "deadline_entity": "Hjelper som holder timen lasten skal være ferdig til. 7 betyr klokka 07. La stå tom hvis lasten bare skal være en kuttkandidat for vakten.",
+            "hours_needed_entity": "Hjelper som holder hvor mange timer lasten trenger. Timene legges i de billigste intervallene før fristen.",
+            "max_price_entity": "Lasten står over intervaller dyrere enn dette, selv om den da ikke rekker fristen. 0 betyr intet tak.",
+            "schedule_enabled_entity": "Slås denne av, slipper planleggeren lasten helt, og du styrer bryteren fritt. Vakten kan fortsatt kutte den."
+          }
+        },
+        "reconfigure": {
+          "title": "Endre lader",
+          "description": "En lader som skal gå et antall timer før en frist. Timene legges i døgnets billigste intervaller.",
+          "data": {
+            "entity": "Lader",
+            "priority": "Prioritet (1 = kuttes først)",
+            "enabled": "Med i trappa",
+            "power_kw": "Antatt effekt (kW)",
+            "power_entity": "Effektsensor (valgfri)",
+            "deadline_entity": "Frist — klokketime",
+            "hours_needed_entity": "Timer som trengs",
+            "max_price_entity": "Pristak",
+            "schedule_enabled_entity": "Av/på for planleggingen"
+          },
+          "data_description": {
+            "entity": "Bryteren som slår laderen av og på.",
+            "power_kw": "Brukes bare når det ikke finnes effektsensor.",
+            "power_entity": "Måles effekten, brukes den i stedet for anslaget.",
+            "deadline_entity": "Hjelper som holder timen lasten skal være ferdig til. 7 betyr klokka 07. La stå tom hvis lasten bare skal være en kuttkandidat for vakten.",
+            "hours_needed_entity": "Hjelper som holder hvor mange timer lasten trenger. Timene legges i de billigste intervallene før fristen.",
+            "max_price_entity": "Lasten står over intervaller dyrere enn dette, selv om den da ikke rekker fristen. 0 betyr intet tak.",
+            "schedule_enabled_entity": "Slås denne av, slipper planleggeren lasten helt, og du styrer bryteren fritt. Vakten kan fortsatt kutte den."
+          }
+        }
+      }
+    },
+    "switch": {
+      "title": "Bryter",
+      "initiate_flow": {
+        "user": "Legg til bryter"
+      },
+      "entry_type": "Bryter",
+      "step": {
+        "user": {
+          "title": "Legg til bryter",
+          "description": "En last som bare kan slås av og på. Uten frist er den en ren kuttkandidat for vakten.",
+          "data": {
+            "entity": "Bryter",
+            "priority": "Prioritet (1 = kuttes først)",
+            "enabled": "Med i trappa",
+            "power_kw": "Antatt effekt (kW)",
+            "power_entity": "Effektsensor (valgfri)",
+            "deadline_entity": "Frist — klokketime",
+            "hours_needed_entity": "Timer som trengs",
+            "max_price_entity": "Pristak",
+            "schedule_enabled_entity": "Av/på for planleggingen"
+          },
+          "data_description": {
+            "entity": "Bryteren som slår lasten av og på.",
+            "power_kw": "Brukes bare når det ikke finnes effektsensor.",
+            "power_entity": "Måles effekten, brukes den i stedet for anslaget.",
+            "deadline_entity": "Hjelper som holder timen lasten skal være ferdig til. 7 betyr klokka 07. La stå tom hvis lasten bare skal være en kuttkandidat for vakten.",
+            "hours_needed_entity": "Hjelper som holder hvor mange timer lasten trenger. Timene legges i de billigste intervallene før fristen.",
+            "max_price_entity": "Lasten står over intervaller dyrere enn dette, selv om den da ikke rekker fristen. 0 betyr intet tak.",
+            "schedule_enabled_entity": "Slås denne av, slipper planleggeren lasten helt, og du styrer bryteren fritt. Vakten kan fortsatt kutte den."
+          }
+        },
+        "reconfigure": {
+          "title": "Endre bryter",
+          "description": "En last som bare kan slås av og på. Uten frist er den en ren kuttkandidat for vakten.",
+          "data": {
+            "entity": "Bryter",
+            "priority": "Prioritet (1 = kuttes først)",
+            "enabled": "Med i trappa",
+            "power_kw": "Antatt effekt (kW)",
+            "power_entity": "Effektsensor (valgfri)",
+            "deadline_entity": "Frist — klokketime",
+            "hours_needed_entity": "Timer som trengs",
+            "max_price_entity": "Pristak",
+            "schedule_enabled_entity": "Av/på for planleggingen"
+          },
+          "data_description": {
+            "entity": "Bryteren som slår lasten av og på.",
+            "power_kw": "Brukes bare når det ikke finnes effektsensor.",
+            "power_entity": "Måles effekten, brukes den i stedet for anslaget.",
+            "deadline_entity": "Hjelper som holder timen lasten skal være ferdig til. 7 betyr klokka 07. La stå tom hvis lasten bare skal være en kuttkandidat for vakten.",
+            "hours_needed_entity": "Hjelper som holder hvor mange timer lasten trenger. Timene legges i de billigste intervallene før fristen.",
+            "max_price_entity": "Lasten står over intervaller dyrere enn dette, selv om den da ikke rekker fristen. 0 betyr intet tak.",
+            "schedule_enabled_entity": "Slås denne av, slipper planleggeren lasten helt, og du styrer bryteren fritt. Vakten kan fortsatt kutte den."
+          }
+        }
+      }
+    },
     "load": {
       "title": "Last",
       "initiate_flow": {

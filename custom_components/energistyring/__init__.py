@@ -22,10 +22,11 @@ from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.helpers import config_validation as cv
 from homeassistant.util import dt as dt_util
 
-from .const import CONF_GRID_TOKEN, DOMAIN
+from .const import CONF_GRID_TOKEN, DOMAIN, SUBENTRY_LOAD
 from .coordinator import EnergistyringCoordinator
 from .datasources import ImportSource, absorb_readings
 from .history_import import async_read_source
+from .load_types import classify, clean_for_type, dropped_fields
 
 PLATFORMS: list[Platform] = [
     Platform.SENSOR,
@@ -70,6 +71,56 @@ IMPORT_SCHEMA = vol.Schema(
 )
 
 
+def _migrate_loads(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Flytt gamle «laster» til typen de egentlig er.
+
+    Home Assistant kan ikke bytte type på en underoppføring. Den fjernes og
+    legges inn igjen med samme id, navn og innhold. Ingen entiteter henger på
+    underoppføringene, så ingenting annet følger med ut.
+
+    Går noe galt, legges den gamle tilbake som den var. Styringen regner den
+    gamle typen som last, så det verste som kan skje er at en oppføring
+    fortsatt heter «Last».
+    """
+    # pylint: disable=import-outside-toplevel
+    from types import MappingProxyType
+
+    from homeassistant.config_entries import ConfigSubentry
+
+    for old in list(entry.subentries.values()):
+        if old.subentry_type != SUBENTRY_LOAD:
+            continue
+        load_type = classify(old.data, old.title)
+        dropped = dropped_fields(load_type, old.data)
+        new = ConfigSubentry(
+            data=MappingProxyType(clean_for_type(load_type, old.data)),
+            subentry_id=old.subentry_id,
+            subentry_type=load_type,
+            title=old.title,
+            unique_id=old.unique_id,
+        )
+        try:
+            hass.config_entries.async_remove_subentry(entry, old.subentry_id)
+            hass.config_entries.async_add_subentry(entry, new)
+        except Exception:  # noqa: BLE001 - en mislykket flytting skal ikke stoppe oppsettet
+            _LOGGER.exception(
+                "Energistyring: kunne ikke flytte lasten «%s» til typen %s",
+                old.title,
+                load_type,
+            )
+            if old.subentry_id not in entry.subentries:
+                hass.config_entries.async_add_subentry(entry, old)
+            continue
+        _LOGGER.warning(
+            "Energistyring: lasten «%s» er nå av typen %s%s",
+            old.title,
+            load_type,
+            f" — felter typen ikke har er fjernet: {', '.join(dropped)}"
+            if dropped
+            else "",
+        )
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: EnergistyringConfigEntry) -> bool:
     # Fram til 1.8.0 lå tokenet til nettselskapet blant innstillingene, der
     # det følger med i klartekst når de leses ut. Det hører hjemme i `data`,
@@ -80,6 +131,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: EnergistyringConfigEntry
         hass.config_entries.async_update_entry(
             entry, data={**entry.data, CONF_GRID_TOKEN: token}, options=options
         )
+
+    # Også før noen lytter: hver flytting er en endring av oppføringen.
+    # Inndelingen er oppsett, ikke styring. Svikter den helt, skal vakten
+    # likevel starte, med lastene slik de lå.
+    try:
+        _migrate_loads(hass, entry)
+    except Exception:  # noqa: BLE001
+        _LOGGER.exception("Energistyring: flyttingen av laster til typer feilet")
 
     coordinator = EnergistyringCoordinator(hass, entry)
     entry.runtime_data = coordinator
