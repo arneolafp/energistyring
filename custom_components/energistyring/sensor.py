@@ -512,6 +512,7 @@ class TariffPeakSensor(EnergistyringEntity, SensorEntity, RestoreEntity):
                     "period": peak.period if peak.hour >= 0 else "ukjent",
                     "kwh": round(peak.kwh, 3),
                     "suspect": peak.suspect,
+                    "locked": peak.locked,
                 }
                 for day, peak in peaks.top_days()
             ],

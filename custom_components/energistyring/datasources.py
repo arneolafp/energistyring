@@ -23,9 +23,12 @@ from typing import Any
 
 from .const import (
     CONF_GRID_ENERGY,
+    CONF_GRID_PROVIDER,
+    CONF_GRID_TOKEN,
     CONF_METER_ENERGY,
     SETTINGS_SECTIONS,
 )
+from .grid_providers import PROVIDER_NONE
 from .metering import DayPeak, MonthlyPeaks
 
 ROLE_METER = "egen måler"
@@ -98,3 +101,19 @@ def flatten_sections(user_input: dict[str, Any]) -> dict[str, Any]:
         else:
             flat[key] = value
     return flat
+
+
+def split_token(
+    flat: dict[str, Any], stored: str | None
+) -> tuple[dict[str, Any], str | None]:
+    """Skill tokenet fra innstillingene. Returnerer (innstillinger, token).
+
+    Tokenet lagres for seg, og skjemaet viser det aldri tilbake. Et tomt
+    felt betyr derfor «behold det som er lagret», ikke «slett». Å velge bort
+    nettselskapet er måten å slette det på.
+    """
+    options = {key: value for key, value in flat.items() if key != CONF_GRID_TOKEN}
+    if options.get(CONF_GRID_PROVIDER, PROVIDER_NONE) == PROVIDER_NONE:
+        return options, None
+    entered = str(flat.get(CONF_GRID_TOKEN) or "").strip()
+    return options, entered or stored

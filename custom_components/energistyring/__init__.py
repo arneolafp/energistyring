@@ -22,7 +22,7 @@ from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.helpers import config_validation as cv
 from homeassistant.util import dt as dt_util
 
-from .const import DOMAIN
+from .const import CONF_GRID_TOKEN, DOMAIN
 from .coordinator import EnergistyringCoordinator
 from .datasources import ImportSource, absorb_readings
 from .history_import import async_read_source
@@ -71,6 +71,16 @@ IMPORT_SCHEMA = vol.Schema(
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: EnergistyringConfigEntry) -> bool:
+    # Fram til 1.8.0 lå tokenet til nettselskapet blant innstillingene, der
+    # det følger med i klartekst når de leses ut. Det hører hjemme i `data`,
+    # som innlogginger ellers. Flyttes her, før noen lytter på endringer.
+    if CONF_GRID_TOKEN in entry.options:
+        options = dict(entry.options)
+        token = options.pop(CONF_GRID_TOKEN)
+        hass.config_entries.async_update_entry(
+            entry, data={**entry.data, CONF_GRID_TOKEN: token}, options=options
+        )
+
     coordinator = EnergistyringCoordinator(hass, entry)
     entry.runtime_data = coordinator
 
@@ -126,8 +136,13 @@ def _async_register_services(hass: HomeAssistant) -> None:
         from .metering import DayPeak
 
         day = call.data[CONF_DATE].isoformat()
+        # Låst: en verdi satt for hånd skal ikke løftes tilbake av neste
+        # automatiske henting fra egen måler.
         peak = DayPeak(
-            kwh=call.data[CONF_KWH], hour=call.data[CONF_HOUR], suspect=False
+            kwh=call.data[CONF_KWH],
+            hour=call.data[CONF_HOUR],
+            suspect=False,
+            locked=True,
         )
         for entry in hass.config_entries.async_entries(DOMAIN):
             coordinator = getattr(entry, "runtime_data", None)

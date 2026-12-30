@@ -8,6 +8,7 @@ from energistyring_datasources import (
     absorb_readings,
     flatten_sections,
     import_sources,
+    split_token,
 )
 from energistyring_metering import DayPeak, MonthlyPeaks
 
@@ -150,3 +151,34 @@ class TestSeksjonene:
         flat = flatten_sections({"sources": {"power_source": "sensor.effekt"}})
 
         assert import_sources(flat) == ()
+
+
+class TestTokenet:
+    def test_tokenet_skilles_fra_innstillingene(self):
+        options, token = split_token(
+            {"grid_provider": "elvia", "grid_token": " abc ", "interval": 20}, None
+        )
+
+        assert options == {"grid_provider": "elvia", "interval": 20}
+        assert token == "abc"
+
+    def test_tomt_felt_beholder_det_som_er_lagret(self):
+        """Skjemaet viser aldri tokenet tilbake, så tomt kan ikke bety slett."""
+        _, token = split_token({"grid_provider": "elvia"}, "lagret")
+
+        assert token == "lagret"
+
+    def test_nytt_token_erstatter_det_gamle(self):
+        _, token = split_token({"grid_provider": "elvia", "grid_token": "nytt"}, "gammelt")
+
+        assert token == "nytt"
+
+    def test_aa_velge_bort_nettselskapet_sletter_tokenet(self):
+        _, token = split_token({"grid_provider": "none", "grid_token": "abc"}, "lagret")
+
+        assert token is None
+
+    def test_uten_valgt_nettselskap_lagres_ingen_token(self):
+        _, token = split_token({"power_source": "sensor.effekt"}, "lagret")
+
+        assert token is None

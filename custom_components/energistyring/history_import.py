@@ -62,7 +62,11 @@ def _local_hours(rows: list[dict]) -> list[tuple[datetime, float]]:
 
 
 async def async_import_month(
-    hass: HomeAssistant, statistic_id: str, now: datetime, hour_offset: int = -1
+    hass: HomeAssistant,
+    statistic_id: str,
+    now: datetime,
+    hour_offset: int = -1,
+    credible_only: bool = False,
 ) -> tuple[dict[str, DayPeak], set[str]]:
     """Les månedens timesstatistikk.
 
@@ -106,15 +110,21 @@ async def async_import_month(
     hours = _local_hours(rows)
     if hour_offset:
         hours = [(start + timedelta(hours=hour_offset), kwh) for start, kwh in hours]
-    return daily_peaks_from_hours(hours), complete_days(hours)
+    return daily_peaks_from_hours(hours, credible_only), complete_days(hours)
 
 
 async def async_read_source(
     hass: HomeAssistant, source: ImportSource, now: datetime
 ) -> Reading:
     """Les én kilde med forskyvningen som hører til den."""
+    # En kilde som bare kan heve har ingen til å rette seg. Da må det
+    # mistenkelige holdes ute før det kommer inn, ikke merkes etterpå.
     peaks, complete = await async_import_month(
-        hass, source.entity_id, now, source.hour_offset
+        hass,
+        source.entity_id,
+        now,
+        source.hour_offset,
+        credible_only=not source.replace,
     )
     return Reading(source, peaks, frozenset(complete))
 

@@ -782,3 +782,82 @@ class TestCompleteDays:
 
     def test_nothing_in_nothing_out(self):
         assert complete_days([]) == set()
+
+
+class TestTroverdigeTimer:
+    """Kilder som hentes av seg selv og bare kan heve."""
+
+    @staticmethod
+    def _h(day: int, hour: int) -> datetime:
+        return datetime(2026, 12, day, hour, tzinfo=TZ)
+
+    def test_timen_etter_en_nulltime_holdes_utenfor(self):
+        hours = [(self._h(23, 16), 3.0), (self._h(23, 17), 0.0), (self._h(23, 18), 9.4)]
+
+        peaks = daily_peaks_from_hours(hours, credible_only=True)
+
+        assert peaks == {"2026-12-23": DayPeak(3.0, 16)}
+
+    def test_timen_etter_nedetid_holdes_utenfor(self):
+        """Home Assistant var nede i flere døgn. Den første timen etterpå
+        bar hele forbruket: 124 kWh bokført kl. 18 den 23. desember."""
+        hours = [
+            (self._h(20, 9), 2.1),
+            (self._h(20, 10), 2.4),
+            (self._h(23, 18), 124.38),
+            (self._h(23, 19), 5.2),
+            (self._h(23, 20), 7.556),
+        ]
+
+        peaks = daily_peaks_from_hours(hours, credible_only=True)
+
+        assert peaks["2026-12-23"] == DayPeak(7.556, 20)
+
+    def test_et_doegn_med_bare_mistenkelige_timer_tas_ikke_inn(self):
+        hours = [(self._h(20, 9), 2.1), (self._h(23, 18), 124.38)]
+
+        assert "2026-12-23" not in daily_peaks_from_hours(hours, credible_only=True)
+
+    def test_uten_flagget_merkes_timen_men_blir_staaende(self):
+        hours = [(self._h(23, 17), 0.0), (self._h(23, 18), 9.4)]
+
+        assert daily_peaks_from_hours(hours) == {
+            "2026-12-23": DayPeak(9.4, 18, suspect=True)
+        }
+
+
+class TestLaasteDoegn:
+    def test_haandsatt_verdi_loeftes_ikke_av_en_kilde_som_bare_kan_heve(self):
+        peaks = MonthlyPeaks()
+        peaks.set_day("2026-12-23", DayPeak(7.556, 20, locked=True))
+
+        taken = peaks.absorb({"2026-12-23": DayPeak(124.38, 18, suspect=True)})
+
+        assert taken == 0
+        assert peaks.as_peaks()["2026-12-23"].kwh == 7.556
+
+    def test_fasiten_faar_skrive_over_en_haandsatt_verdi(self):
+        peaks = MonthlyPeaks()
+        peaks.set_day("2026-12-23", DayPeak(7.6, 20, locked=True))
+
+        peaks.absorb({"2026-12-23": DayPeak(7.556, 20)}, replace=True)
+
+        assert peaks.as_peaks()["2026-12-23"] == DayPeak(7.556, 20)
+
+    def test_laasen_overlever_en_omstart(self):
+        now = datetime(2026, 12, 30, 12, tzinfo=TZ)
+        peaks = MonthlyPeaks()
+        peaks.set_day("2026-12-23", DayPeak(7.556, 20, locked=True))
+
+        restored = MonthlyPeaks()
+        restored.restore(peaks.as_dict(), now)
+
+        assert restored.as_peaks()["2026-12-23"].locked is True
+
+    def test_gammelt_format_uten_laas_leses_som_ulaast(self):
+        now = datetime(2026, 12, 30, 12, tzinfo=TZ)
+        peaks = MonthlyPeaks()
+
+        peaks.restore({"2026-12-23": {"kwh": 7.556, "hour": 20}}, now)
+
+        assert peaks.as_peaks()["2026-12-23"].locked is False

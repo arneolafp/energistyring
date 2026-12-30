@@ -77,7 +77,7 @@ from .const import (
     SECTION_TARIFF,
     SUBENTRY_LOAD,
 )
-from .datasources import flatten_sections
+from .datasources import flatten_sections, split_token
 from .grid_providers import PROVIDER_NONE, PROVIDERS
 
 
@@ -296,8 +296,9 @@ def _settings_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
                 CONF_GRID_ENERGY, description=_prefill(CONF_GRID_ENERGY, d)
             ): _entity("sensor"),
             # Nettselskapets API, for dem som ikke har en sensor derfra.
-            # Tokenet er et passordfelt: det vises ikke, og følger ikke med
-            # når innstillingene leses ut.
+            # Tokenet fylles aldri ut på forhånd: det lagres utenfor
+            # innstillingene og sendes ikke tilbake til skjemaet. Tomt felt
+            # betyr «behold det som er lagret».
             vol.Optional(
                 CONF_GRID_PROVIDER, default=d.get(CONF_GRID_PROVIDER, PROVIDER_NONE)
             ): selector.SelectSelector(
@@ -307,9 +308,7 @@ def _settings_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
                     mode=selector.SelectSelectorMode.DROPDOWN,
                 )
             ),
-            vol.Optional(
-                CONF_GRID_TOKEN, description=_prefill(CONF_GRID_TOKEN, d)
-            ): selector.TextSelector(
+            vol.Optional(CONF_GRID_TOKEN): selector.TextSelector(
                 selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
             ),
             vol.Optional(
@@ -399,8 +398,11 @@ class EnergistyringConfigFlow(ConfigFlow, domain=DOMAIN):
         self._abort_if_unique_id_configured()
         if user_input is None:
             return self.async_show_form(step_id="user", data_schema=_settings_schema())
+        options, token = split_token(flatten_sections(user_input), None)
         return self.async_create_entry(
-            title="Energistyring", data={}, options=flatten_sections(user_input)
+            title="Energistyring",
+            data={CONF_GRID_TOKEN: token} if token else {},
+            options=options,
         )
 
     @staticmethod
@@ -426,7 +428,16 @@ class EnergistyringOptionsFlow(OptionsFlow):
             return self.async_show_form(
                 step_id="init", data_schema=_settings_schema(dict(self.config_entry.options))
             )
-        return self.async_create_entry(data=flatten_sections(user_input))
+        entry = self.config_entry
+        options, token = split_token(
+            flatten_sections(user_input), entry.data.get(CONF_GRID_TOKEN)
+        )
+        data = {k: v for k, v in entry.data.items() if k != CONF_GRID_TOKEN}
+        if token:
+            data[CONF_GRID_TOKEN] = token
+        if data != dict(entry.data):
+            self.hass.config_entries.async_update_entry(entry, data=data)
+        return self.async_create_entry(data=options)
 
 
 class LoadSubentryFlowHandler(ConfigSubentryFlow):

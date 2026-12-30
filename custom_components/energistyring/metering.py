@@ -10,7 +10,7 @@ from __future__ import annotations
 from collections import deque
 from collections.abc import Iterable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import datetime, timedelta
 
 STEP_5 = "5"
 STEP_10 = "10"
@@ -124,6 +124,9 @@ class DayPeak:
     hour: int
     # Sann når timen ser ut til å ha arvet forbruk fra en tapt avlesning.
     suspect: bool = False
+    # Sann når verdien er satt for hånd. Da er den kontrollert mot en fasit,
+    # og en automatisk henting som bare kan heve får ikke røre den.
+    locked: bool = False
 
     @property
     def period(self) -> str:
@@ -198,7 +201,12 @@ class MonthlyPeaks:
 
     def as_dict(self) -> dict[str, dict[str, float]]:
         return {
-            day: {"kwh": peak.kwh, "hour": peak.hour, "suspect": peak.suspect}
+            day: {
+                "kwh": peak.kwh,
+                "hour": peak.hour,
+                "suspect": peak.suspect,
+                "locked": peak.locked,
+            }
             for day, peak in self._peaks.items()
         }
 
@@ -220,10 +228,16 @@ class MonthlyPeaks:
         de er lavere enn det vi selv har målt. En tapt avlesning gjør vårt tall
         for høyt, ikke for lavt, og da er det nettopp de lavere verdiene som
         er de riktige.
+
+        **Et døgn satt for hånd står.** Det er rettet mot en fasit, nettopp
+        fordi en automatisk kilde hadde det galt. Bare en autoritativ kilde
+        (`replace`) får skrive over det — den er den samme fasiten.
         """
         taken = 0
         for day, peak in peaks.items():
             current = self._peaks.get(day)
+            if current is not None and current.locked and not replace:
+                continue
             if replace or current is None or peak.kwh >= current.kwh:
                 self._peaks[day] = peak
                 taken += 1
@@ -259,6 +273,7 @@ class MonthlyPeaks:
                         kwh=float(value["kwh"]),
                         hour=int(value.get("hour", -1)),
                         suspect=bool(value.get("suspect", False)),
+                        locked=bool(value.get("locked", False)),
                     )
                 except (KeyError, TypeError, ValueError):
                     continue
@@ -290,7 +305,9 @@ def complete_days(hours: Iterable[tuple[datetime, float]]) -> set[str]:
     return {day for day, count in seen.items() if count >= COMPLETE_DAY_HOURS}
 
 
-def daily_peaks_from_hours(hours: Iterable[tuple[datetime, float]]) -> dict[str, DayPeak]:
+def daily_peaks_from_hours(
+    hours: Iterable[tuple[datetime, float]], credible_only: bool = False
+) -> dict[str, DayPeak]:
     """Gjør timesforbruk om til én topp per døgn.
 
     Tar (lokalt starttidspunkt, kWh) og returnerer døgnets høyeste time.
@@ -307,24 +324,44 @@ def daily_peaks_from_hours(hours: Iterable[tuple[datetime, float]]) -> dict[str,
     med verdien sin — måleren hos nettselskapet har den riktige fordelingen,
     og vi kan ikke gjette oss til den — men den merkes som mistenkelig så den
     ikke leses som et faktum.
+
+    Med `credible_only` holdes mistenkelige timer helt utenfor, og døgnet
+    får sin høyeste troverdige time. Det er for kilder som hentes av seg
+    selv og bare kan heve: en merkelapp hjelper ikke når ingen leser den før
+    tallet er tatt inn i grunnlaget.
+
+    Da regnes også **et hull i rekka** som mistenkelig. Har Home Assistant
+    vært nede, mangler timene helt, og den første timen etterpå bærer alt
+    forbruket fra nedetiden: flere døgn bokført på én time. Uten
+    `credible_only` gjelder ikke hullregelen, for da kan timene komme
+    enkeltvis uten at noe er galt.
     """
     peaks: dict[str, DayPeak] = {}
     previous_was_zero = False
+    previous_start: datetime | None = None
 
     for start, kwh in sorted(hours, key=lambda pair: pair[0]):
         if kwh is None:
             continue
+        after_gap = (
+            credible_only
+            and previous_start is not None
+            and start - previous_start > timedelta(hours=1)
+        )
+        previous_start = start
         if kwh <= 0:
             previous_was_zero = kwh == 0
+            continue
+
+        suspect = previous_was_zero or after_gap
+        previous_was_zero = False
+        if suspect and credible_only:
             continue
 
         day = start.date().isoformat()
         current = peaks.get(day)
         if current is None or kwh > current.kwh:
-            peaks[day] = DayPeak(
-                kwh=float(kwh), hour=start.hour, suspect=previous_was_zero
-            )
-        previous_was_zero = False
+            peaks[day] = DayPeak(kwh=float(kwh), hour=start.hour, suspect=suspect)
 
     return peaks
 

@@ -123,14 +123,15 @@ class EnergistyringCoordinator:
         self.import_sources = import_sources(options)
         self.last_import: list[dict[str, Any]] = []
         # Nettselskapets API, når det er valgt og har et token. Uten token
-        # er valget bare et valg, og ingenting hentes.
+        # er valget bare et valg, og ingenting hentes. Tokenet ligger i
+        # oppføringens `data`, ikke blant innstillingene.
         provider = options.get(CONF_GRID_PROVIDER)
         self.grid_provider: str | None = (
             provider
-            if provider in PROVIDERS and options.get(CONF_GRID_TOKEN)
+            if provider in PROVIDERS and entry.data.get(CONF_GRID_TOKEN)
             else None
         )
-        self._grid_token: str = options.get(CONF_GRID_TOKEN, "")
+        self._grid_token: str = entry.data.get(CONF_GRID_TOKEN, "")
         self._grid_metering_point: str | None = options.get(CONF_GRID_METERING_POINT)
         # Én henting av gangen. Statistikken er en løpende sum, og to
         # hentinger oppå hverandre ville lagt de samme timene til to ganger.

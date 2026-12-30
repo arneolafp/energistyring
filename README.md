@@ -130,6 +130,12 @@ bokføres på feil time. Verifisert mot Elhub: åtte timer på rad stemte til
 tredje desimal med den forskyvningen. Den får bare heve, aldri senke, så
 hentingen kan ikke ødelegge et grunnlag som er målt live.
 
+**Mistenkelige timer holdes utenfor.** Har Home Assistant vært nede, bærer
+den første timen etterpå alt forbruket fra nedetiden — flere døgn bokført på
+én time. Det samme skjer i det små når én avlesning går tapt. Slike timer tas
+ikke inn fra egen måler; døgnet får sin høyeste troverdige time i stedet.
+Uten nettselskapet som kilde blir slike døgn stående for lave, ikke for høye.
+
 ### Nettselskapets tall som kilde
 
 HAN-porten mister av og til en avlesning. Det spiller liten rolle for
@@ -153,6 +159,10 @@ under «Tilgang til data» → «Opprett token for målerverdier i API». Samme 
 kan du gi selskaper tilgang, og legge til et annet kundeforhold — for
 eksempel en samboers. Dekker tokenet flere målepunkter, oppgir du
 målepunkt-ID-en i feltet under tokenet; ellers brukes det første.
+
+Tokenet lagres utenfor innstillingene, slik Home Assistant lagrer
+innlogginger, og skjemaet viser det aldri tilbake. La feltet stå tomt for å
+beholde det som er lagret. Velg «Ingen» som nettselskap for å slette det.
 
 Home Assistant har også en egen Elvia-integrasjon. Den ber om flere år med
 historikk ved oppsett, og Elvia avviser forespørselen når kundeforholdet er
