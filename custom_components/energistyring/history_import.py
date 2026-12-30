@@ -17,7 +17,8 @@ from datetime import datetime, timedelta
 from homeassistant.core import HomeAssistant
 from homeassistant.util import dt as dt_util
 
-from .datasources import ImportSource, Reading
+from .datasources import ROLE_GRID, ImportSource, Reading
+from .grid_providers import PROVIDERS
 from .metering import DayPeak, complete_days, daily_peaks_from_hours
 
 _LOGGER = logging.getLogger(__name__)
@@ -107,3 +108,30 @@ async def async_read_source(
         hass, source.entity_id, now, source.hour_offset
     )
     return Reading(source, peaks, frozenset(complete))
+
+
+async def async_read_provider(
+    hass: HomeAssistant,
+    provider_key: str,
+    token: str,
+    metering_point: str | None,
+    now: datetime,
+) -> Reading:
+    """Les månedens timer rett fra nettselskapets API.
+
+    Samme regler som for en sensor fra nettselskapet: ingen forskyvning, og
+    ferdige døgn er fasit. Bare inneværende måned hentes — det er alt
+    effektleddet trenger, og en kort forespørsel holder seg innenfor
+    kundeforholdet også for den som nettopp har overtatt måleren.
+    """
+    # pylint: disable=import-outside-toplevel
+    from homeassistant.helpers.aiohttp_client import async_get_clientsession
+
+    provider = PROVIDERS[provider_key]
+    start, end = month_bounds(now)
+    raw = await provider.fetch(
+        async_get_clientsession(hass), token, start, end, metering_point
+    )
+    hours = [(dt_util.as_local(moment), kwh) for moment, kwh in raw]
+    source = ImportSource(f"{provider.name} (API)", 0, True, ROLE_GRID)
+    return Reading(source, daily_peaks_from_hours(hours), frozenset(complete_days(hours)))

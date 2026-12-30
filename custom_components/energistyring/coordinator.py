@@ -29,6 +29,9 @@ from .const import (
     CONF_TARIFF_DAY_START,
     CONF_TARIFF_NIGHT,
     CONF_ENTITY,
+    CONF_GRID_METERING_POINT,
+    CONF_GRID_PROVIDER,
+    CONF_GRID_TOKEN,
     CONF_HOURS_ENTITY,
     CONF_OUTDOOR_TEMP,
     CONF_WEATHER,
@@ -51,9 +54,10 @@ from .const import (
     DEFAULT_SETTLE,
     DEFAULT_SMOOTHING,
 )
-from .datasources import Reading, absorb_readings, import_sources
+from .datasources import ROLE_GRID, Reading, absorb_readings, import_sources
 from .ha_adapter import HomeAssistantAdapter
-from .history_import import async_read_source
+from .grid_providers import PROVIDERS
+from .history_import import async_read_provider, async_read_source
 from .metering import (
     MIN_LIMIT,
     STEP_AUTO,
@@ -113,6 +117,16 @@ class EnergistyringCoordinator:
         # Det siste publiseres, så en kilde som har sluttet å levere synes.
         self.import_sources = import_sources(options)
         self.last_import: list[dict[str, Any]] = []
+        # Nettselskapets API, når det er valgt og har et token. Uten token
+        # er valget bare et valg, og ingenting hentes.
+        provider = options.get(CONF_GRID_PROVIDER)
+        self.grid_provider: str | None = (
+            provider
+            if provider in PROVIDERS and options.get(CONF_GRID_TOKEN)
+            else None
+        )
+        self._grid_token: str = options.get(CONF_GRID_TOKEN, "")
+        self._grid_metering_point: str | None = options.get(CONF_GRID_METERING_POINT)
 
         # Utetemperaturen: målt nå, og værentiteten som gir prognosen. Lest
         # inn her, men ingen regner på dem ennå — behov og virkningsgrad
@@ -316,7 +330,7 @@ class EnergistyringCoordinator:
         # etter hver omstart.
         self._async_tick()
 
-        if self.import_sources:
+        if self.import_sources or self.grid_provider:
             self._unsub_import = [
                 async_track_time_change(
                     self.hass,
@@ -339,6 +353,17 @@ class EnergistyringCoordinator:
 
     # -- datagrunnlaget ------------------------------------------------
 
+    @staticmethod
+    def _failure(
+        name: str, role: str, now: datetime, err: Exception
+    ) -> dict[str, Any]:
+        return {
+            "entity": name,
+            "role": role,
+            "at": now.isoformat(timespec="seconds"),
+            "error": str(err) or type(err).__name__,
+        }
+
     @callback
     def _async_schedule_import(self, _trigger: Any = None) -> None:
         self.entry.async_create_background_task(
@@ -359,13 +384,32 @@ class EnergistyringCoordinator:
         for source in self.import_sources:
             try:
                 readings.append(await async_read_source(self.hass, source, now))
-            except Exception:  # noqa: BLE001 - én kilde nede skal ikke stoppe den andre
+            except Exception as err:  # noqa: BLE001 - én kilde nede skal ikke stoppe den andre
                 _LOGGER.exception(
                     "Energistyring: klarte ikke å lese %s", source.entity_id
                 )
-                failed.append(
-                    {"entity": source.entity_id, "role": source.role, "error": True}
+                failed.append(self._failure(source.entity_id, source.role, now, err))
+
+        # Nettselskapets API leses sist, av samme grunn som sensoren derfra
+        # tas inn sist: fasiten skal ha siste ord.
+        if self.grid_provider:
+            name = f"{PROVIDERS[self.grid_provider].name} (API)"
+            try:
+                readings.append(
+                    await async_read_provider(
+                        self.hass,
+                        self.grid_provider,
+                        self._grid_token,
+                        self._grid_metering_point,
+                        now,
+                    )
                 )
+            except Exception as err:  # noqa: BLE001 - nettet kan være nede
+                # Meldingen logges og publiseres slik den kom. En 401 fra
+                # nettselskapet betyr ikke alltid feil token, og det er bare
+                # teksten som sier hva det faktisk var.
+                _LOGGER.warning("Energistyring: %s leverte ikke: %s", name, err)
+                failed.append(self._failure(name, ROLE_GRID, now, err))
 
         taken = absorb_readings(self.tariff_peaks, readings)
         self.last_import = [

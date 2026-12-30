@@ -12,6 +12,9 @@
               "power_source": "Effektsensor fra måleren (W)",
               "meter_energy_entity": "Energisensor, egen måler (valgfri)",
               "grid_energy_entity": "Energisensor, nettselskapet (valgfri)",
+              "grid_provider": "Nettselskapets API (valgfri)",
+              "grid_token": "Token for nettselskapets API",
+              "grid_metering_point": "Målepunkt-ID (valgfri)",
               "price_entity": "Prissensor (valgfri)",
               "outdoor_temp_entity": "Utetemperatur, målt (valgfri)",
               "weather_entity": "Værvarsel (valgfri)"
@@ -19,7 +22,10 @@
             "data_description": {
               "power_source": "Øyeblikkseffekt i watt fra måleren. Søk f.eks. «active power». Bør oppdateres ofte — hvert 10. sekund er bra.",
               "meter_energy_entity": "Målerstanden i kWh fra HAN-porten, med langtidsstatistikk. Fyller hull i effektleddgrunnlaget etter nedetid. Hentes hver time, og kan bare heve et døgn, aldri senke det.",
-              "grid_energy_entity": "Timesforbruket slik nettselskapet har avregnet det. Krever som regel API-tilgang hos nettselskapet, og kan stå tomt. Er den satt, er den fasit for avsluttede døgn — også når tallet er lavere enn det egen måler viser.",
+              "grid_energy_entity": "Timesforbruket slik nettselskapet har avregnet det, når du har en sensor med statistikk derfra — fra en integrasjon eller fra Node-RED. Har du bare et token, bruk feltene for nettselskapets API under. Er den satt, er den fasit for avsluttede døgn.",
+              "grid_provider": "Henter timesforbruket rett fra nettselskapet, uten at det trengs en egen integrasjon eller sensor. Bare inneværende måned hentes. Tallene er fasit for avsluttede døgn.",
+              "grid_token": "Hos Elvia: Min side → «Opprett token for målerverdier i API». Tokenet lagres i Home Assistant og sendes bare til nettselskapet.",
+              "grid_metering_point": "Trengs bare når tokenet dekker flere målepunkter. Står det tomt, brukes det første.",
               "price_entity": "Nordpool-sensoren med «raw_today»/«raw_tomorrow». Uten den finnes ingen prisplanlegging, og vakten kjører alene.",
               "outdoor_temp_entity": "Temperaturen ute akkurat nå, f.eks. fra varmepumpa. Brukes ikke i beregninger ennå.",
               "weather_entity": "Værentiteten som gir timeprognosen, vanligvis Meteorologisk institutt (Met.no). Brukes ikke i beregninger ennå."
@@ -205,6 +211,9 @@
               "power_source": "Effektsensor fra måleren (W)",
               "meter_energy_entity": "Energisensor, egen måler (valgfri)",
               "grid_energy_entity": "Energisensor, nettselskapet (valgfri)",
+              "grid_provider": "Nettselskapets API (valgfri)",
+              "grid_token": "Token for nettselskapets API",
+              "grid_metering_point": "Målepunkt-ID (valgfri)",
               "price_entity": "Prissensor (valgfri)",
               "outdoor_temp_entity": "Utetemperatur, målt (valgfri)",
               "weather_entity": "Værvarsel (valgfri)"
@@ -212,7 +221,10 @@
             "data_description": {
               "power_source": "Øyeblikkseffekt i watt fra måleren. Søk f.eks. «active power». Bør oppdateres ofte — hvert 10. sekund er bra.",
               "meter_energy_entity": "Målerstanden i kWh fra HAN-porten, med langtidsstatistikk. Fyller hull i effektleddgrunnlaget etter nedetid. Hentes hver time, og kan bare heve et døgn, aldri senke det.",
-              "grid_energy_entity": "Timesforbruket slik nettselskapet har avregnet det. Krever som regel API-tilgang hos nettselskapet, og kan stå tomt. Er den satt, er den fasit for avsluttede døgn — også når tallet er lavere enn det egen måler viser.",
+              "grid_energy_entity": "Timesforbruket slik nettselskapet har avregnet det, når du har en sensor med statistikk derfra — fra en integrasjon eller fra Node-RED. Har du bare et token, bruk feltene for nettselskapets API under. Er den satt, er den fasit for avsluttede døgn.",
+              "grid_provider": "Henter timesforbruket rett fra nettselskapet, uten at det trengs en egen integrasjon eller sensor. Bare inneværende måned hentes. Tallene er fasit for avsluttede døgn.",
+              "grid_token": "Hos Elvia: Min side → «Opprett token for målerverdier i API». Tokenet lagres i Home Assistant og sendes bare til nettselskapet.",
+              "grid_metering_point": "Trengs bare når tokenet dekker flere målepunkter. Står det tomt, brukes det første.",
               "price_entity": "Nordpool-sensoren med «raw_today»/«raw_tomorrow». Uten den finnes ingen prisplanlegging, og vakten kjører alene.",
               "outdoor_temp_entity": "Temperaturen ute akkurat nå, f.eks. fra varmepumpa. Brukes ikke i beregninger ennå.",
               "weather_entity": "Værentiteten som gir timeprognosen, vanligvis Meteorologisk institutt (Met.no). Brukes ikke i beregninger ennå."
@@ -249,6 +261,14 @@
             }
           }
         }
+      }
+    }
+  },
+  "selector": {
+    "grid_provider": {
+      "options": {
+        "none": "Ingen",
+        "elvia": "Elvia"
       }
     }
   }

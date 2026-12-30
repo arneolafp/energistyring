@@ -41,6 +41,9 @@ from .const import (
     CONF_TARIFF_NIGHT,
     CONF_ENABLED,
     CONF_GRID_ENERGY,
+    CONF_GRID_METERING_POINT,
+    CONF_GRID_PROVIDER,
+    CONF_GRID_TOKEN,
     CONF_INTERVAL,
     CONF_METER_ENERGY,
     CONF_OUTDOOR_TEMP,
@@ -75,6 +78,7 @@ from .const import (
     SUBENTRY_LOAD,
 )
 from .datasources import flatten_sections
+from .grid_providers import PROVIDER_NONE, PROVIDERS
 
 
 def _clean(user_input: dict[str, Any]) -> dict[str, Any]:
@@ -291,6 +295,27 @@ def _settings_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
             vol.Optional(
                 CONF_GRID_ENERGY, description=_prefill(CONF_GRID_ENERGY, d)
             ): _entity("sensor"),
+            # Nettselskapets API, for dem som ikke har en sensor derfra.
+            # Tokenet er et passordfelt: det vises ikke, og følger ikke med
+            # når innstillingene leses ut.
+            vol.Optional(
+                CONF_GRID_PROVIDER, default=d.get(CONF_GRID_PROVIDER, PROVIDER_NONE)
+            ): selector.SelectSelector(
+                selector.SelectSelectorConfig(
+                    options=[PROVIDER_NONE, *PROVIDERS],
+                    translation_key=CONF_GRID_PROVIDER,
+                    mode=selector.SelectSelectorMode.DROPDOWN,
+                )
+            ),
+            vol.Optional(
+                CONF_GRID_TOKEN, description=_prefill(CONF_GRID_TOKEN, d)
+            ): selector.TextSelector(
+                selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
+            ),
+            vol.Optional(
+                CONF_GRID_METERING_POINT,
+                description=_prefill(CONF_GRID_METERING_POINT, d),
+            ): selector.TextSelector(),
             # Valgfri. Uten den finnes ingen prisplanlegging, og vakten
             # kjører alene — en fullgod installasjon.
             vol.Optional(

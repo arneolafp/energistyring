@@ -137,12 +137,34 @@ styringen — vakten integrerer effekt løpende og måler selv — men det ødel
 grunnlaget, som krever presisjon framfor fart. En tapt avlesning gjør vårt
 tall for *høyt*, og da er det nettselskapets lavere tall som er riktig.
 
-**Kilden er valgfri.** Den krever som regel API-tilgang hos nettselskapet, og
-det har ikke alle. Uten den går grunnlaget på egen måler alene.
+**Kilden er valgfri.** Den krever API-tilgang hos nettselskapet, og det har
+ikke alle. Uten den går grunnlaget på det vakten selv måler.
 
-**Elvia-integrasjonen ligger i HA-kjernen.** Token lages under «Opprett token
-for målerverdier i API» på Min side. Første kjøring importerer tre år tilbake,
-og den oppdaterer hver time.
+Det er to veier inn, og de kan brukes hver for seg:
+
+- **En sensor.** Har du en sensor med timesstatistikk fra nettselskapet — fra
+  en integrasjon, eller fra Node-RED — velger du den i feltet
+  «Energisensor, nettselskapet».
+- **Nettselskapets API direkte.** Velg nettselskap og lim inn tokenet under
+  Datagrunnlag. Integrasjonen henter da inneværende måned selv, uten sensor.
+
+**Elvia er første nettselskap med direkte henting.** Token lages på Min side
+under «Tilgang til data» → «Opprett token for målerverdier i API». Samme sted
+kan du gi selskaper tilgang, og legge til et annet kundeforhold — for
+eksempel en samboers. Dekker tokenet flere målepunkter, oppgir du
+målepunkt-ID-en i feltet under tokenet; ellers brukes det første.
+
+Home Assistant har også en egen Elvia-integrasjon. Den ber om flere år med
+historikk ved oppsett, og Elvia avviser forespørselen når kundeforholdet er
+yngre enn det — med en 401 som integrasjonen viser som «Authentication
+failed», selv om tokenet er riktig. Direkte henting spør bare om inneværende
+måned og rammes ikke.
+
+Svikter hentingen, står nettselskapets egen feilmelding i attributtet
+`sources`, ordrett.
+
+Et nytt nettselskap er én funksjon i `grid_providers.py`: gitt token og
+tidsrom, lever timene som (starttid, kWh). Resten er felles.
 
 **Nettselskapet publiserer først dagen etter.** Derfor er dette et samarbeid,
 ikke et bytte: nettselskapet eier de avsluttede døgnene, HAN-porten eier det

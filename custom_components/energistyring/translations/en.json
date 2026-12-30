@@ -12,6 +12,9 @@
               "power_source": "Power sensor from the meter (W)",
               "meter_energy_entity": "Energy sensor, own meter (optional)",
               "grid_energy_entity": "Energy sensor, grid company (optional)",
+              "grid_provider": "Grid company API (optional)",
+              "grid_token": "Token for the grid company API",
+              "grid_metering_point": "Metering point ID (optional)",
               "price_entity": "Price sensor (optional)",
               "outdoor_temp_entity": "Outdoor temperature, measured (optional)",
               "weather_entity": "Weather forecast (optional)"
@@ -19,7 +22,10 @@
             "data_description": {
               "power_source": "Instantaneous power in watts from the meter. Search for e.g. 'active power'. Should update often — every 10 seconds is good.",
               "meter_energy_entity": "The meter reading in kWh from the HAN port, with long-term statistics. Fills gaps in the capacity-charge basis after downtime. Read every hour, and can only raise a day, never lower it.",
-              "grid_energy_entity": "Hourly consumption as billed by the grid company. Usually needs API access from the grid company, and may be left empty. When set, it is authoritative for finished days — also when lower than your own meter shows.",
+              "grid_energy_entity": "Hourly consumption as billed by the grid company, when you have a sensor with statistics from it — from an integration or from Node-RED. With only a token, use the grid company API fields below. When set, it is authoritative for finished days.",
+              "grid_provider": "Fetches hourly consumption straight from the grid company, with no separate integration or sensor. Only the current month is fetched. The numbers are authoritative for finished days.",
+              "grid_token": "At Elvia: Min side → 'Opprett token for målerverdier i API'. The token is stored in Home Assistant and sent only to the grid company.",
+              "grid_metering_point": "Only needed when the token covers several metering points. Left empty, the first is used.",
               "price_entity": "The Nordpool sensor carrying raw_today/raw_tomorrow. Without it there is no price scheduling and the guard runs alone.",
               "outdoor_temp_entity": "The outdoor temperature right now, e.g. from the heat pump. Not used in calculations yet.",
               "weather_entity": "The weather entity providing the hourly forecast, usually Met.no. Not used in calculations yet."
@@ -205,6 +211,9 @@
               "power_source": "Power sensor from the meter (W)",
               "meter_energy_entity": "Energy sensor, own meter (optional)",
               "grid_energy_entity": "Energy sensor, grid company (optional)",
+              "grid_provider": "Grid company API (optional)",
+              "grid_token": "Token for the grid company API",
+              "grid_metering_point": "Metering point ID (optional)",
               "price_entity": "Price sensor (optional)",
               "outdoor_temp_entity": "Outdoor temperature, measured (optional)",
               "weather_entity": "Weather forecast (optional)"
@@ -212,7 +221,10 @@
             "data_description": {
               "power_source": "Instantaneous power in watts from the meter. Search for e.g. 'active power'. Should update often — every 10 seconds is good.",
               "meter_energy_entity": "The meter reading in kWh from the HAN port, with long-term statistics. Fills gaps in the capacity-charge basis after downtime. Read every hour, and can only raise a day, never lower it.",
-              "grid_energy_entity": "Hourly consumption as billed by the grid company. Usually needs API access from the grid company, and may be left empty. When set, it is authoritative for finished days — also when lower than your own meter shows.",
+              "grid_energy_entity": "Hourly consumption as billed by the grid company, when you have a sensor with statistics from it — from an integration or from Node-RED. With only a token, use the grid company API fields below. When set, it is authoritative for finished days.",
+              "grid_provider": "Fetches hourly consumption straight from the grid company, with no separate integration or sensor. Only the current month is fetched. The numbers are authoritative for finished days.",
+              "grid_token": "At Elvia: Min side → 'Opprett token for målerverdier i API'. The token is stored in Home Assistant and sent only to the grid company.",
+              "grid_metering_point": "Only needed when the token covers several metering points. Left empty, the first is used.",
               "price_entity": "The Nordpool sensor carrying raw_today/raw_tomorrow. Without it there is no price scheduling and the guard runs alone.",
               "outdoor_temp_entity": "The outdoor temperature right now, e.g. from the heat pump. Not used in calculations yet.",
               "weather_entity": "The weather entity providing the hourly forecast, usually Met.no. Not used in calculations yet."
@@ -249,6 +261,14 @@
             }
           }
         }
+      }
+    }
+  },
+  "selector": {
+    "grid_provider": {
+      "options": {
+        "none": "None",
+        "elvia": "Elvia"
       }
     }
   }

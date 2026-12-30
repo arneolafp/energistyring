@@ -75,6 +75,11 @@ CONF_TARIFF_DAY_END = "tariff_day_end"
 # døgn. Forskyvning og overskriving følger kilden — se datasources.py.
 CONF_METER_ENERGY = "meter_energy_entity"
 CONF_GRID_ENERGY = "grid_energy_entity"
+# Nettselskapets eget API, for dem som ikke har en sensor å peke på. Se
+# grid_providers.py. Målepunktet trengs bare når tokenet dekker flere.
+CONF_GRID_PROVIDER = "grid_provider"
+CONF_GRID_TOKEN = "grid_token"
+CONF_GRID_METERING_POINT = "grid_metering_point"
 # Utetemperaturen sier noe om behovet (varmetapet) og om virkningsgraden
 # (varmepumpa). Målingen gjelder nå; værentiteten gir prognosen planleggeren
 # trenger for timene som kommer. MET er standarden i Home Assistant.
