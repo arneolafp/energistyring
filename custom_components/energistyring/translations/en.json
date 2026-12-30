@@ -144,7 +144,7 @@
             "enabled": "Included in ladder",
             "power_kw": "Estimated power (kW)",
             "power_entity": "Power sensor (optional)",
-            "deadline_entity": "Deadline — hour of day",
+            "deadline_entity": "Deadline",
             "hours_needed_entity": "Hours needed",
             "schedule_enabled_entity": "Scheduling on/off",
             "demand_min_hours_entity": "Maintenance — hours per day",
@@ -158,7 +158,7 @@
             "entity": "The switch that turns the water heater on and off.",
             "power_kw": "Used only when no power sensor is available.",
             "power_entity": "When power is measured, the measurement is used instead of the estimate.",
-            "deadline_entity": "Helper holding the hour the load must be done by. 7 means 07:00. Leave empty if the load should only be a shed candidate.",
+            "deadline_entity": "A number helper holds the hour the load must be finished by each day: 7 means 07:00. A date-and-time helper holds one specific deadline, possibly several days ahead. The hours are then spread across the days and placed where each is cheapest, since prices are only known through tomorrow. Leave empty if the load should only be a shed candidate for the guard.",
             "hours_needed_entity": "Helper holding how many hours the load needs. They are placed in the cheapest slots before the deadline.",
             "schedule_enabled_entity": "Turn this off and the scheduler releases the load entirely. The guard can still shed it.",
             "demand_min_hours_entity": "Hours the load runs regardless, also when nobody is there, placed in the cheapest slots. Keeps the tank warm so arrival does not demand a full reheat on top of space heating. With people there the reserve is already larger and the floor does not bind. 0 turns maintenance off.",
@@ -178,7 +178,7 @@
             "enabled": "Included in ladder",
             "power_kw": "Estimated power (kW)",
             "power_entity": "Power sensor (optional)",
-            "deadline_entity": "Deadline — hour of day",
+            "deadline_entity": "Deadline",
             "hours_needed_entity": "Hours needed",
             "schedule_enabled_entity": "Scheduling on/off",
             "demand_min_hours_entity": "Maintenance — hours per day",
@@ -192,7 +192,7 @@
             "entity": "The switch that turns the water heater on and off.",
             "power_kw": "Used only when no power sensor is available.",
             "power_entity": "When power is measured, the measurement is used instead of the estimate.",
-            "deadline_entity": "Helper holding the hour the load must be done by. 7 means 07:00. Leave empty if the load should only be a shed candidate.",
+            "deadline_entity": "A number helper holds the hour the load must be finished by each day: 7 means 07:00. A date-and-time helper holds one specific deadline, possibly several days ahead. The hours are then spread across the days and placed where each is cheapest, since prices are only known through tomorrow. Leave empty if the load should only be a shed candidate for the guard.",
             "hours_needed_entity": "Helper holding how many hours the load needs. They are placed in the cheapest slots before the deadline.",
             "schedule_enabled_entity": "Turn this off and the scheduler releases the load entirely. The guard can still shed it.",
             "demand_min_hours_entity": "Hours the load runs regardless, also when nobody is there, placed in the cheapest slots. Keeps the tank warm so arrival does not demand a full reheat on top of space heating. With people there the reserve is already larger and the floor does not bind. 0 turns maintenance off.",
@@ -221,7 +221,7 @@
             "enabled": "Included in ladder",
             "power_kw": "Estimated power (kW)",
             "power_entity": "Power sensor (optional)",
-            "deadline_entity": "Deadline — hour of day",
+            "deadline_entity": "Deadline",
             "hours_needed_entity": "Hours needed",
             "demand_target_entity": "Target charge level (SP)",
             "demand_current_entity": "Charge level now (MV)",
@@ -233,7 +233,7 @@
             "entity": "The switch that turns the charger on and off.",
             "power_kw": "Used only when no power sensor is available.",
             "power_entity": "When power is measured, the measurement is used instead of the estimate.",
-            "deadline_entity": "Helper holding the hour the load must be done by. 7 means 07:00. Leave empty if the load should only be a shed candidate.",
+            "deadline_entity": "A number helper holds the hour the load must be finished by each day: 7 means 07:00. A date-and-time helper holds one specific deadline, possibly several days ahead. The hours are then spread across the days and placed where each is cheapest, since prices are only known through tomorrow. Leave empty if the load should only be a shed candidate for the guard.",
             "hours_needed_entity": "Used only when the charge level is not set up. The hours are placed in the cheapest intervals before the deadline.",
             "demand_target_entity": "Helper holding the percentage the car should be charged to.",
             "demand_current_entity": "The sensor showing the car's charge level in percent. If it does not respond, the need is unknown and counted as zero — nothing is charged until it responds again.",
@@ -251,7 +251,7 @@
             "enabled": "Included in ladder",
             "power_kw": "Estimated power (kW)",
             "power_entity": "Power sensor (optional)",
-            "deadline_entity": "Deadline — hour of day",
+            "deadline_entity": "Deadline",
             "hours_needed_entity": "Hours needed",
             "demand_target_entity": "Target charge level (SP)",
             "demand_current_entity": "Charge level now (MV)",
@@ -263,7 +263,7 @@
             "entity": "The switch that turns the charger on and off.",
             "power_kw": "Used only when no power sensor is available.",
             "power_entity": "When power is measured, the measurement is used instead of the estimate.",
-            "deadline_entity": "Helper holding the hour the load must be done by. 7 means 07:00. Leave empty if the load should only be a shed candidate.",
+            "deadline_entity": "A number helper holds the hour the load must be finished by each day: 7 means 07:00. A date-and-time helper holds one specific deadline, possibly several days ahead. The hours are then spread across the days and placed where each is cheapest, since prices are only known through tomorrow. Leave empty if the load should only be a shed candidate for the guard.",
             "hours_needed_entity": "Used only when the charge level is not set up. The hours are placed in the cheapest intervals before the deadline.",
             "demand_target_entity": "Helper holding the percentage the car should be charged to.",
             "demand_current_entity": "The sensor showing the car's charge level in percent. If it does not respond, the need is unknown and counted as zero — nothing is charged until it responds again.",
@@ -290,7 +290,7 @@
             "enabled": "Included in ladder",
             "power_kw": "Estimated power (kW)",
             "power_entity": "Power sensor (optional)",
-            "deadline_entity": "Deadline — hour of day",
+            "deadline_entity": "Deadline",
             "hours_needed_entity": "Hours needed",
             "max_price_entity": "Price cap",
             "schedule_enabled_entity": "Scheduling on/off"
@@ -299,7 +299,7 @@
             "entity": "The switch that turns the load on and off.",
             "power_kw": "Used only when no power sensor is available.",
             "power_entity": "When power is measured, the measurement is used instead of the estimate.",
-            "deadline_entity": "Helper holding the hour the load must be done by. 7 means 07:00. Leave empty if the load should only be a shed candidate.",
+            "deadline_entity": "A number helper holds the hour the load must be finished by each day: 7 means 07:00. A date-and-time helper holds one specific deadline, possibly several days ahead. The hours are then spread across the days and placed where each is cheapest, since prices are only known through tomorrow. Leave empty if the load should only be a shed candidate for the guard.",
             "hours_needed_entity": "Helper holding how many hours the load needs. They are placed in the cheapest slots before the deadline.",
             "max_price_entity": "The load skips slots dearer than this, even if it then misses the deadline. 0 means no cap.",
             "schedule_enabled_entity": "Turn this off and the scheduler releases the load entirely. The guard can still shed it."
@@ -314,7 +314,7 @@
             "enabled": "Included in ladder",
             "power_kw": "Estimated power (kW)",
             "power_entity": "Power sensor (optional)",
-            "deadline_entity": "Deadline — hour of day",
+            "deadline_entity": "Deadline",
             "hours_needed_entity": "Hours needed",
             "max_price_entity": "Price cap",
             "schedule_enabled_entity": "Scheduling on/off"
@@ -323,7 +323,7 @@
             "entity": "The switch that turns the load on and off.",
             "power_kw": "Used only when no power sensor is available.",
             "power_entity": "When power is measured, the measurement is used instead of the estimate.",
-            "deadline_entity": "Helper holding the hour the load must be done by. 7 means 07:00. Leave empty if the load should only be a shed candidate.",
+            "deadline_entity": "A number helper holds the hour the load must be finished by each day: 7 means 07:00. A date-and-time helper holds one specific deadline, possibly several days ahead. The hours are then spread across the days and placed where each is cheapest, since prices are only known through tomorrow. Leave empty if the load should only be a shed candidate for the guard.",
             "hours_needed_entity": "Helper holding how many hours the load needs. They are placed in the cheapest slots before the deadline.",
             "max_price_entity": "The load skips slots dearer than this, even if it then misses the deadline. 0 means no cap.",
             "schedule_enabled_entity": "Turn this off and the scheduler releases the load entirely. The guard can still shed it."
@@ -407,7 +407,7 @@
         "switch": {
           "title": "Price scheduling (optional)",
           "data": {
-            "deadline_entity": "Deadline — hour of day",
+            "deadline_entity": "Deadline",
             "hours_needed_entity": "Hours needed",
             "max_price_entity": "Price cap",
             "schedule_enabled_entity": "Scheduling on/off",
@@ -420,7 +420,7 @@
             "demand_capacity_entity": "Battery capacity (kWh)"
           },
           "data_description": {
-            "deadline_entity": "Helper holding the hour the load must be done by. 7 means 07:00. Leave empty if the load should only be a shed candidate.",
+            "deadline_entity": "A number helper holds the hour the load must be finished by each day: 7 means 07:00. A date-and-time helper holds one specific deadline, possibly several days ahead. The hours are then spread across the days and placed where each is cheapest, since prices are only known through tomorrow. Leave empty if the load should only be a shed candidate for the guard.",
             "hours_needed_entity": "Helper holding how many hours the load needs. They are placed in the cheapest slots before the deadline.",
             "max_price_entity": "The load skips slots dearer than this, even if it then misses the deadline. 0 means no cap.",
             "schedule_enabled_entity": "Turn this off and the scheduler releases the load entirely. The guard can still shed it.",
@@ -436,7 +436,7 @@
         "reconfigure_switch": {
           "title": "Price scheduling (optional)",
           "data": {
-            "deadline_entity": "Deadline — hour of day",
+            "deadline_entity": "Deadline",
             "hours_needed_entity": "Hours needed",
             "max_price_entity": "Price cap",
             "schedule_enabled_entity": "Scheduling on/off",
@@ -449,7 +449,7 @@
             "demand_capacity_entity": "Battery capacity (kWh)"
           },
           "data_description": {
-            "deadline_entity": "Helper holding the hour the load must be done by. 7 means 07:00. Leave empty if the load should only be a shed candidate.",
+            "deadline_entity": "A number helper holds the hour the load must be finished by each day: 7 means 07:00. A date-and-time helper holds one specific deadline, possibly several days ahead. The hours are then spread across the days and placed where each is cheapest, since prices are only known through tomorrow. Leave empty if the load should only be a shed candidate for the guard.",
             "hours_needed_entity": "Helper holding how many hours the load needs. They are placed in the cheapest slots before the deadline.",
             "max_price_entity": "The load skips slots dearer than this, even if it then misses the deadline. 0 means no cap.",
             "schedule_enabled_entity": "Turn this off and the scheduler releases the load entirely. The guard can still shed it.",

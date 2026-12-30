@@ -275,10 +275,28 @@ endrer den.
 
 | Felt | Hva det er |
 |---|---|
-| Frist | `input_number` med klokketimen lasten skal være ferdig til. 7 betyr 07. |
+| Frist | `input_number` med klokketimen lasten skal være ferdig til hvert døgn (7 betyr 07), eller `input_datetime` med én bestemt dato og tid. |
 | Timer som trengs | `input_number` med antall timer. Legges i de billigste intervallene før fristen. |
 | Pristak | `input_number`. Lasten står over dyrere intervaller, selv om den da ikke rekker fristen. 0 betyr intet tak. |
 | Av/på | `input_boolean`. Av betyr at planleggeren slipper lasten helt, og du styrer bryteren fritt. |
+
+#### Frist flere døgn fram
+
+Med en `input_datetime` som frist kan lasten ha flere døgn på seg: bilen skal
+være ladet til torsdag morgen. Prisene er bare kjent ut morgendagen, så de
+billigste timene i hele perioden kan ikke velges på forhånd. Behovet fordeles
+i stedet jevnt: hver gang planen regnes, tas den andelen av behovet som
+svarer til hvor stor del av tiden fram til fristen som har kjent pris, og
+den legges i de billigste av de kjente intervallene.
+
+28 timer over fire døgn blir omtrent sju timer i døgnet. Regnes behovet av en
+måling, som ladegraden, retter planen seg selv: lades det mer enn ventet en
+natt, blir andelen mindre neste døgn.
+
+Ingen ekstra timer tas fordi de ser billige ut. Det ville krevd en forventning
+om prisene senere i perioden. Er fristen passert, tømmes planen til du setter
+en ny. Attributtene `deadline` og `planned_hours` på plansensoren viser
+fristen og hvor mange timer som er lagt ut nå.
 
 #### Behov i stedet for et tall
 

@@ -678,3 +678,129 @@ class TestBehovsmodellen:
         assert load.hours_needed < 7.0, (
             "en død sensor må ikke leses som 0 grader i tanken"
         )
+
+
+class TestFristMedDato:
+    """En frist flere døgn fram: timene fordeles, de tas ikke på forskudd."""
+
+    NOW = datetime(2026, 3, 21, 0, 0, tzinfo=TZ)
+
+    def _load(self, deadline: str, hours: str = "28"):
+        app = MagicMock()
+        states = {
+            "input_number.lader_timer": hours,
+            "input_datetime.lader_frist": deadline,
+        }
+        app.get_state = MagicMock(side_effect=lambda e, **kw: states.get(e, "unknown"))
+        engine = MagicMock(spec=PriceEngine)
+        today = make_slots(SAMPLE_PRICES)
+        known = today + [
+            PriceSlot(s.price, s.start + timedelta(days=1), s.end + timedelta(days=1))
+            for s in today
+        ]
+        engine.get_available_slots = MagicMock(
+            side_effect=lambda n, d, s=None: sorted(
+                [slot for slot in known if slot.end > n and slot.start < d]
+            )
+        )
+        load = ScheduledLoad(
+            app,
+            engine,
+            {
+                "name": "Lader",
+                "switch": "switch.ladet",
+                "hours_needed_entity": "input_number.lader_timer",
+                "deadline_entity": "input_datetime.lader_frist",
+            },
+        )
+        return load, known
+
+    def test_datoen_leses_som_lokal_tid(self):
+        load, _ = self._load("2026-03-25 00:00:00")
+
+        assert load.get_deadline(self.NOW) == datetime(2026, 3, 25, 0, 0, tzinfo=TZ)
+
+    def test_fire_doegn_gir_en_jevn_andel(self):
+        """28 timer over 96, med 48 kjente: halvparten nå, resten venter."""
+        load, _ = self._load("2026-03-25 00:00:00")
+
+        load.update_schedule(self.NOW)
+
+        assert len(load.schedule) == 14
+        assert load.get_status()["planned_hours"] == 14.0
+
+    def test_andelen_legges_i_de_billigste_kjente_timene(self):
+        load, known = self._load("2026-03-25 00:00:00")
+
+        load.update_schedule(self.NOW)
+
+        chosen = {s.start for s in load.schedule}
+        dearest_chosen = max(s.price for s in load.schedule)
+        cheapest_left = min(s.price for s in known if s.start not in chosen)
+        assert dearest_chosen <= cheapest_left
+
+    def test_det_som_utsettes_faar_alltid_plass(self):
+        """60 timer igjen, 50 trengs, 48 er kjente. Andelen er 40, og de 10
+        som venter får plass i de 12 timene etter de kjente."""
+        load, _ = self._load("2026-03-23 12:00:00", hours="50")
+
+        load.update_schedule(self.NOW)
+
+        assert len(load.schedule) == 40
+        assert 50 - 40 <= 60 - 48
+
+    def test_et_umulig_behov_tar_alle_kjente_timer(self):
+        """70 timer på 60 går ikke. Da tas alt som finnes."""
+        load, known = self._load("2026-03-23 12:00:00", hours="70")
+
+        load.update_schedule(self.NOW)
+
+        assert len(load.schedule) == len(known)
+
+    def test_kvoten_er_aldri_stoerre_enn_behovet(self):
+        assert ScheduledLoad.quota(
+            4, self.NOW, self.NOW + timedelta(hours=48), self.NOW + timedelta(hours=49)
+        ) <= 4
+
+    def test_frist_innenfor_kjente_priser_tar_alt(self):
+        load, _ = self._load("2026-03-22 06:00:00", hours="4")
+
+        load.update_schedule(self.NOW)
+
+        assert len(load.schedule) == 4
+        assert all(s.end <= datetime(2026, 3, 22, 6, 0, tzinfo=TZ) for s in load.schedule)
+
+    def test_en_passert_frist_toemmer_planen(self):
+        load, _ = self._load("2026-03-20 08:00:00")
+
+        load.update_schedule(self.NOW)
+
+        assert load.schedule == []
+        assert not load.should_be_on(self.NOW)
+        assert "passert" in load._reason(self.NOW, False)
+
+    def test_en_uleselig_frist_toemmer_planen(self):
+        load, _ = self._load("unknown")
+
+        load.update_schedule(self.NOW)
+
+        assert load.schedule == []
+        assert "kan ikke leses" in load._reason(self.NOW, False)
+
+    def test_bare_klokkeslett_betyr_neste_gang(self):
+        load, _ = self._load("07:00:00")
+
+        assert load.get_deadline(self.NOW) == datetime(2026, 3, 21, 7, 0, tzinfo=TZ)
+        late = datetime(2026, 3, 21, 9, 0, tzinfo=TZ)
+        assert load.get_deadline(late) == datetime(2026, 3, 22, 7, 0, tzinfo=TZ)
+
+    def test_andelen_retter_seg_naar_behovet_synker(self):
+        """Dagen etter er halve behovet dekket. Andelen følger det som
+        gjenstår, ikke det som var planen."""
+        load, _ = self._load("2026-03-25 00:00:00", hours="14")
+        later = self.NOW + timedelta(hours=24)
+
+        load.update_schedule(later)
+
+        # 14 timer over 72, med 24 kjente: 14 * 24/72 = 4,67 → 5 intervaller
+        assert len(load.schedule) == 5

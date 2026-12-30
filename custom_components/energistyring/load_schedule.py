@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 from math import ceil
 from typing import Any
 
@@ -120,6 +120,9 @@ class ScheduledLoad:
             )
 
         self.schedule: list[PriceSlot] = []
+        # Fristen og kvoten slik siste plan så dem. Til statusen.
+        self.deadline: datetime | None = None
+        self.quota_hours: float = 0.0
 
     # -- det som leses ---------------------------------------------------
 
@@ -229,14 +232,72 @@ class ScheduledLoad:
         # levere litt for lite, hver eneste gang.
         return ceil((kwh_needed / power) * 4) / 4
 
-    def get_deadline(self, now: datetime) -> datetime:
-        """Neste gang klokka slår fristtimen."""
+    def get_deadline(self, now: datetime) -> datetime | None:
+        """Fristen: neste gang klokka slår fristtimen, eller en dato.
+
+        En tallhjelper holder en klokketime som gjentas hvert døgn. En
+        dato-og-tid-hjelper holder ett bestemt tidspunkt, gjerne flere døgn
+        fram: bilen skal være ladet til torsdag morgen. None når datoen
+        ikke lar seg lese.
+        """
+        if self._deadline_entity.startswith("input_datetime."):
+            return self._dated_deadline(now)
         deadline = now.replace(
             hour=self.deadline_hour, minute=0, second=0, microsecond=0
         )
         if now >= deadline:
             deadline += timedelta(days=1)
         return deadline
+
+    def _dated_deadline(self, now: datetime) -> datetime | None:
+        raw = str(self._app.get_state(self._deadline_entity) or "")
+        try:
+            deadline = datetime.fromisoformat(raw)
+        except ValueError:
+            # En hjelper uten dato holder bare et klokkeslett. Da er det
+            # neste gang klokka er det, som med tallhjelperen.
+            try:
+                at = time.fromisoformat(raw)
+            except ValueError:
+                return None
+            deadline = datetime.combine(now.date(), at, tzinfo=now.tzinfo)
+            if now >= deadline:
+                deadline += timedelta(days=1)
+            return deadline
+        # Hjelperen lagrer lokal tid uten sone.
+        if deadline.tzinfo is None:
+            deadline = deadline.replace(tzinfo=now.tzinfo)
+        return deadline
+
+    @staticmethod
+    def quota(
+        hours: float, now: datetime, horizon: datetime, deadline: datetime
+    ) -> float:
+        """Hvor mange av timene som skal legges i intervallene med kjent pris.
+
+        Prisene er bare kjent ut morgendagen. Ligger fristen lenger fram, kan
+        ikke de billigste timene i hele perioden velges — de fleste har ingen
+        pris ennå. Behovet fordeles i stedet jevnt: andelen er behovet,
+        ganget med hvor stor del av tiden fram til fristen som har kjent
+        pris. Fire døgn og 28 timer gir sju timer i døgnet, lagt der det er
+        billigst i hvert.
+
+        Den jevne andelen holder fristen av seg selv. Det som utsettes er
+        aldri mer enn det er plass til etterpå, så lenge behovet i det hele
+        tatt får plass før fristen — og gjør det ikke det, blir andelen
+        større enn de kjente timene, og alle tas. Et eget ledd for «det som
+        må tas nå» ville aldri vært størst.
+
+        Ingen ekstra timer tas fordi de ser billige ut: det ville krevd en
+        forventning om prisene senere i perioden, og den finnes ikke.
+        """
+        if deadline <= horizon:
+            return hours
+        total = (deadline - now).total_seconds()
+        known = (horizon - now).total_seconds()
+        if total <= 0 or known <= 0:
+            return hours
+        return min(hours, hours * known / total)
 
     # -- planen ----------------------------------------------------------
 
@@ -245,15 +306,30 @@ class ScheduledLoad:
     ) -> None:
         """Regn ut hvilke intervaller lasten skal gå i."""
         hours = self.hours_needed
+        self.deadline = self.get_deadline(now)
+        self.quota_hours = 0.0
         if hours <= 0:
             self.schedule = []
             return
 
-        deadline = self.get_deadline(now)
+        deadline = self.deadline
+        if deadline is None or deadline <= now:
+            # En frist som er passert er ikke en frist. Planen tømmes heller
+            # enn å lade mot et tidspunkt som ikke finnes.
+            self.schedule = []
+            return
+
         available = self._price_engine.get_available_slots(now, deadline, all_slots)
         if not available:
             self.schedule = []
             return
+
+        # Ligger fristen bak de kjente prisene, tas bare en andel nå. Resten
+        # venter på priser som ikke er kommet.
+        horizon = max(s.end for s in available)
+        if deadline - horizon > timedelta(hours=1):
+            hours = self.quota(hours, now, horizon, deadline)
+        self.quota_hours = hours
 
         # Antall intervaller, ikke antall timer. Det er dette som gjør
         # kvartersoppløsning til en ikke-sak.
@@ -323,6 +399,10 @@ class ScheduledLoad:
             return f"{self.name}: planlagt intervall"
         if self.hours_needed <= 0:
             return f"{self.name}: intet behov"
+        if self.deadline is None:
+            return f"{self.name}: fristen kan ikke leses"
+        if self.deadline <= now:
+            return f"{self.name}: fristen er passert"
         if not self.schedule:
             return f"{self.name}: ingen intervaller før fristen"
         return f"{self.name}: utenfor planlagte intervaller"
@@ -363,7 +443,11 @@ class ScheduledLoad:
             "name": self.name,
             "enabled": self.is_enabled(),
             "hours_needed": round(self.hours_needed, 2),
-            "deadline_hour": self.deadline_hour,
+            "deadline_hour": self.deadline.hour if self.deadline else self.deadline_hour,
+            "deadline": self.deadline.isoformat() if self.deadline else None,
+            # Timene planen la ut nå. Lavere enn behovet når fristen ligger
+            # bak de kjente prisene, og resten venter.
+            "planned_hours": round(self.quota_hours, 2),
             "max_price": self.max_price,
             "scheduled_slots": len(self.schedule),
             "windows": self.windows(),

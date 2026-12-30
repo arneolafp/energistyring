@@ -212,7 +212,10 @@ def _switch_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
             vol.Optional(
                 CONF_DEADLINE_ENTITY, description=_prefill(CONF_DEADLINE_ENTITY, d)
             ): selector.EntitySelector(
-                selector.EntitySelectorConfig(domain="input_number")
+                # Tall = klokketime hvert døgn. Dato og tid = én bestemt frist.
+                selector.EntitySelectorConfig(
+                    domain=["input_number", "input_datetime"]
+                )
             ),
             vol.Optional(
                 CONF_HOURS_ENTITY, description=_prefill(CONF_HOURS_ENTITY, d)
