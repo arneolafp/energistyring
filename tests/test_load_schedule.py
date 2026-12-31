@@ -1085,7 +1085,7 @@ class TestLevertTid:
         states = {"input_number.vvb_timer": "2", "input_number.vvb_deadline": "6",
                   "switch.vvb": "off"}
         load = self._load(states)
-        load.delivered_hours = 1.0 - 25 / 3600
+        load.delivered_kwh = (1.0 - 25 / 3600) * 2.0
         load._delivered_for = load.get_deadline(self.START)
         assert load.hours_needed == 1.0
 
@@ -1113,3 +1113,181 @@ class TestLevertTid:
         load = self._load(states, {"auto_calc": {"power_kw": 2.0, "min_hours": 2.0}})
         hours = self._run(load, states, self.START, self.START + timedelta(hours=6))
         assert abs(hours - 2.0) < 0.05
+
+
+class TestLevertEnergi:
+    """Behovet er energi, og levert leses av måleren når den finnes."""
+
+    START = datetime(2026, 3, 21, 0, 0, tzinfo=TZ)
+
+    def _load(self, states, units=None, **extra):
+        units = units or {}
+        app = MagicMock()
+
+        def get_state(entity, attribute=None, **kw):
+            if attribute:
+                return units.get(entity)
+            return states.get(entity, "unknown")
+
+        app.get_state = MagicMock(side_effect=get_state)
+        engine = MagicMock(spec=PriceEngine)
+        known = make_slots(SAMPLE_PRICES)
+        engine.get_available_slots = MagicMock(
+            side_effect=lambda n, d, s=None: sorted(
+                [slot for slot in known if slot.end > n and slot.start < d]
+            )
+        )
+        cfg = {
+            "name": "VVB", "switch": "switch.vvb", "power_kw": 2.0,
+            "hours_needed_entity": "input_number.vvb_timer",
+            "deadline_entity": "input_number.vvb_deadline",
+            "energy_entity": "sensor.vvb_kwh",
+        }
+        cfg.update(extra)
+        return ScheduledLoad(app, engine, cfg)
+
+    def _states(self, **extra):
+        states = {"input_number.vvb_timer": "2", "input_number.vvb_deadline": "6",
+                  "switch.vvb": "off", "sensor.vvb_kwh": "1000.0"}
+        states.update(extra)
+        return states
+
+    def _run(self, load, states, hours, draw_kw, cap_kwh=None, step=20):
+        """Bryteren følger planen, og måleren teller det lasten trekker.
+        `cap_kwh`: termostaten slår av når så mye er levert."""
+        on_hours = 0.0
+        taken = 0.0
+        t = self.START
+        while t < self.START + timedelta(hours=hours):
+            load.update_schedule(t)
+            on = load.should_be_on(t)
+            states["switch.vvb"] = "on" if on else "off"
+            if on:
+                on_hours += step / 3600
+                if cap_kwh is None or taken < cap_kwh:
+                    taken += draw_kw * step / 3600
+                    states["sensor.vvb_kwh"] = str(1000.0 + taken)
+            t += timedelta(seconds=step)
+        return on_hours, taken
+
+    def test_behovet_er_timer_ganger_effekt(self):
+        load = self._load(self._states())
+        assert load.energy_needed == 4.0
+        assert load.hours_needed == 2.0
+
+    def test_levert_foelger_maaleren(self):
+        states = self._states()
+        load = self._load(states)
+        load.update_schedule(self.START)
+        states["sensor.vvb_kwh"] = "1001.5"
+        load.update_schedule(self.START + timedelta(seconds=20))
+        assert load.delivered_kwh == 1.5
+        assert load.metered
+        assert load.energy_needed == 2.5
+        assert load.hours_needed == 1.25
+
+    def test_full_effekt_gir_timene_som_ble_bedt_om(self):
+        states = self._states()
+        load = self._load(states)
+        on_hours, taken = self._run(load, states, 6, draw_kw=2.0)
+        assert abs(on_hours - 2.0) < 0.05
+        assert abs(taken - 4.0) < 0.1
+
+    def test_halv_effekt_gaar_lenger(self):
+        """Lasten trekker bare halvparten av merkeeffekten. Energien er
+        behovet, så den går videre når de planlagte timene ikke rakk.
+
+        Den rekker ikke alt: planen regner med merkeeffekten, og oppdager
+        underskuddet først mens lasten går. De to billigste timene ligger
+        sist, og da er det bare én time igjen å ta i bruk."""
+        states = self._states()
+        load = self._load(states)
+        on_hours, taken = self._run(load, states, 6, draw_kw=1.0)
+        assert abs(on_hours - 3.0) < 0.05
+        assert abs(taken - 3.0) < 0.1
+
+    def test_bryter_paa_uten_forbruk_er_ikke_levert(self):
+        """Natt til 31.12: berederen slo seg av på egen termostat. Med
+        tidsregnskap ble det bokført som levert."""
+        states = self._states(**{"switch.vvb": "on"})
+        load = self._load(states)
+        t = self.START
+        for _ in range(90):
+            load.update_schedule(t)
+            t += timedelta(seconds=20)
+        assert load.delivered_kwh == 0.0
+
+    def test_nullstilt_maaler_beholder_det_som_er_bokfoert(self):
+        states = self._states()
+        load = self._load(states)
+        load.update_schedule(self.START)
+        states["sensor.vvb_kwh"] = "1001.0"
+        load.update_schedule(self.START + timedelta(seconds=20))
+        states["sensor.vvb_kwh"] = "0.2"
+        load.update_schedule(self.START + timedelta(seconds=40))
+        assert load.delivered_kwh == 1.0
+        states["sensor.vvb_kwh"] = "0.7"
+        load.update_schedule(self.START + timedelta(seconds=60))
+        assert abs(load.delivered_kwh - 1.5) < 1e-9
+
+    def test_maaler_i_wh(self):
+        states = self._states(**{"sensor.vvb_kwh": "1000000"})
+        load = self._load(states, units={"sensor.vvb_kwh": "Wh"})
+        load.update_schedule(self.START)
+        states["sensor.vvb_kwh"] = "1000500"
+        load.update_schedule(self.START + timedelta(seconds=20))
+        assert abs(load.delivered_kwh - 0.5) < 1e-9
+
+    def test_maaler_som_ikke_svarer_faller_tilbake_paa_tiden(self):
+        states = self._states(**{"sensor.vvb_kwh": "unavailable", "switch.vvb": "on"})
+        load = self._load(states)
+        load.update_schedule(self.START)
+        load.update_schedule(self.START + timedelta(seconds=60))
+        assert not load.metered
+        assert abs(load.delivered_kwh - 2.0 * 60 / 3600) < 1e-9
+
+    def test_uten_kjent_effekt_brukes_ikke_maaleren(self):
+        """Da regnes det i timer, og kWh fra en måler er en annen enhet."""
+        states = self._states()
+        load = self._load(states, power_kw=0.0)
+        load.update_schedule(self.START)
+        states["sensor.vvb_kwh"] = "1005.0"
+        load.update_schedule(self.START + timedelta(seconds=20))
+        assert not load.metered
+        assert load.hours_needed == 2.0
+
+    def test_status_viser_energien(self):
+        states = self._states()
+        load = self._load(states)
+        load.update_schedule(self.START)
+        states["sensor.vvb_kwh"] = "1001.0"
+        load.update_schedule(self.START + timedelta(seconds=20))
+        status = load.get_status()
+        assert status["energy_needed_kwh"] == 3.0
+        assert status["delivered_kwh"] == 1.0
+        assert status["metered"] is True
+
+    def test_maaler_som_henger_etter_gir_ikke_et_ekstra_intervall(self):
+        """Måleren meldte for to minutter siden, og lasten går fortsatt.
+        Det som er trukket siden regnes med."""
+        states = self._states(**{"switch.vvb": "on"})
+        load = self._load(states)
+        load.update_schedule(self.START)
+        states["sensor.vvb_kwh"] = "1001.94"
+        now = self.START + timedelta(hours=1)
+        load._app.last_reported = lambda entity: now - timedelta(seconds=110)
+        load._last_tick = now - timedelta(seconds=20)
+        load.update_schedule(now)
+        assert abs(load.delivered_kwh - (1.94 + 2.0 * 110 / 3600)) < 1e-9
+        assert load.hours_needed == 1.0
+
+    def test_stille_maaler_dikter_ikke_opp_energi(self):
+        """Berederen har slått seg av selv og måleren har vært stille i
+        ti minutter. Ingenting legges til."""
+        states = self._states(**{"switch.vvb": "on"})
+        load = self._load(states)
+        load.update_schedule(self.START)
+        now = self.START + timedelta(hours=1)
+        load._app.last_reported = lambda entity: now - timedelta(minutes=10)
+        load.update_schedule(now)
+        assert load.delivered_kwh == 0.0

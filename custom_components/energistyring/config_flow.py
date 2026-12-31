@@ -64,6 +64,7 @@ from .const import (
     CONF_EXTERNAL_SETPOINT,
     CONF_MIN_TEMP,
     CONF_POWER_ENTITY,
+    CONF_ENERGY_ENTITY,
     CONF_POWER_KW,
     CONF_PRIORITY,
     CONF_REDUCE_DEGREES,
@@ -222,6 +223,11 @@ def _switch_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
                 CONF_HOURS_ENTITY, description=_prefill(CONF_HOURS_ENTITY, d)
             ): selector.EntitySelector(
                 selector.EntitySelectorConfig(domain="input_number")
+            ),
+            vol.Optional(
+                CONF_ENERGY_ENTITY, description=_prefill(CONF_ENERGY_ENTITY, d)
+            ): selector.EntitySelector(
+                selector.EntitySelectorConfig(domain="sensor", device_class="energy")
             ),
             vol.Optional(
                 CONF_MAX_PRICE_ENTITY, description=_prefill(CONF_MAX_PRICE_ENTITY, d)

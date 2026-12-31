@@ -94,6 +94,10 @@ MAX_TICK_SECONDS = 120.0
 # slår inn noen sekunder ut i intervallet, og uten slingringsmonn ville den
 # resten bli rundet opp til et helt intervall til.
 DELIVERED_TOLERANCE_HOURS = 0.03
+# En energimåler melder gjerne bare hvert andre til fjerde minutt. Mens
+# lasten går, regnes effekten ganger tiden siden siste melding med — men
+# aldri lenger enn dette, så en måler som har stilnet ikke dikter opp energi.
+MAX_METER_LAG_SECONDS = 300.0
 
 
 class ScheduledLoad:
@@ -116,6 +120,9 @@ class ScheduledLoad:
         self._deadline_entity: str = config["deadline_entity"]
         self._max_price_entity: str | None = config.get("max_price_entity")
         self._enabled_entity: str | None = config.get("enabled_entity")
+        # Energimåleren på lasten, en teller i kWh. Med den er «levert» det
+        # som faktisk gikk gjennom, ikke det bryteren antyder.
+        self._energy_entity: str | None = config.get("energy_entity")
 
         self._auto_calc: AutoCalcConfig | None = None
         if "auto_calc" in config:
@@ -138,11 +145,14 @@ class ScheduledLoad:
         self.quota_hours: float = 0.0
         # Intervaller planen måtte ta selv om budsjettet var brukt opp.
         self.over_budget_slots: int = 0
-        # Timene lasten alt har gått mot fristen som gjelder nå. Et behov
-        # som er et fast timetall krymper ikke av seg selv mens lasten går;
-        # uten dette velges like mange nye timer ved hvert tikk, og lasten
-        # går til fristen i stedet for timene den ble bedt om.
-        self.delivered_hours: float = 0.0
+        # Energien lasten alt har fått mot fristen som gjelder nå. Et fast
+        # behov krymper ikke av seg selv mens lasten går; uten dette velges
+        # like mange nye timer ved hvert tikk, og lasten går til fristen i
+        # stedet for det den ble bedt om.
+        self.delivered_kwh: float = 0.0
+        # Om det siste regnskapet kom fra måleren eller ble regnet av tiden.
+        self.metered: bool = False
+        self._meter_base: float | None = None
         self._delivered_for: datetime | None = None
         self._last_tick: datetime | None = None
 
@@ -160,36 +170,64 @@ class ScheduledLoad:
             return default
 
     @property
-    def hours_needed(self) -> float:
-        """Timene som gjenstår før fristen.
+    def _rate(self) -> float:
+        """kW lasten regnes å trekke når den går.
+
+        Det er dette som gjør timer om til energi og tilbake. Uten en kjent
+        effekt er én time én enhet, og planen regner i timer som før.
+        """
+        if self.power_kw > 0:
+            return self.power_kw
+        if self._auto_calc:
+            power = self._resolve(self._auto_calc.power_kw)
+            if power > 0:
+                return power
+        return 1.0
+
+    @property
+    def energy_needed(self) -> float:
+        """Energien som gjenstår før fristen, i kWh.
+
+        Behovet er energi. Timer er bare det energien blir til når den deles
+        på effekten, og de regnes ut til slutt, når intervaller skal velges.
 
         Det som er levert trekkes fra den delen av behovet som ikke måles.
         Et behov lest av en måling — ladegraden, tanktemperaturen — synker
         av seg selv mens lasten går, og skal ikke trekkes fra én gang til.
         """
+        rate = self._rate
         if not self._auto_calc:
-            total = self._get_float(self._hours_needed_entity, 0.0)
-            return self._remaining(total)
+            total = self._get_float(self._hours_needed_entity, 0.0) * rate
+            return max(total - self.delivered_kwh, 0.0)
 
         ac = self._auto_calc
-        demand = self._demand_hours(ac)
-        floor = self._resolve(ac.min_hours)
+        demand = self._demand_kwh(ac)
+        floor = self._resolve(ac.min_hours) * rate
         if self._is_measured(ac):
-            # Etterslepet følger målingen. Bare vedlikeholdet er et fast
-            # timetall, og bare det krymper med det som er levert.
-            return max(demand, self._remaining(floor))
-        return self._remaining(max(demand, floor))
+            # Etterslepet følger målingen. Bare vedlikeholdet er en fast
+            # mengde, og bare det krymper med det som er levert.
+            return max(demand, floor - self.delivered_kwh, 0.0)
+        return max(max(demand, floor) - self.delivered_kwh, 0.0)
 
-    def _remaining(self, hours: float) -> float:
-        left = hours - self.delivered_hours
-        if left <= 0:
-            return 0.0
+    @property
+    def hours_needed(self) -> float:
+        """Timene som gjenstår, rundet opp til nærmeste kvarter.
+
+        Å runde ned ville systematisk levert litt for lite, hver gang.
+        """
+        quarters = self.energy_needed / self._rate * 4
+        whole = int(quarters + 1e-9)
         # Mangler det bare sekunder på et helt kvarter, er kvarteret levert.
-        quarters = left * 4
-        whole = int(quarters)
-        if quarters - whole < DELIVERED_TOLERANCE_HOURS * 4:
+        # Før noe er levert finnes det ingen slik rest å tilgi.
+        slack = DELIVERED_TOLERANCE_HOURS * 4 if self.delivered_kwh > 0 else 1e-6
+        if quarters - whole < slack:
             return whole / 4
-        return left
+        return (whole + 1) / 4
+
+    @property
+    def delivered_hours(self) -> float:
+        """Det som er levert, uttrykt som timer på lastens effekt."""
+        return self.delivered_kwh / self._rate
 
     def _is_measured(self, ac: AutoCalcConfig) -> bool:
         """Om behovet leses av en måling som svarer."""
@@ -200,26 +238,88 @@ class ScheduledLoad:
             and self._read(ac.current_entity) is not None
         )
 
-    def _account(self, now: datetime, deadline: datetime | None) -> None:
-        """Bokfør tiden lasten har gått siden forrige tikk.
+    def _read_meter(self) -> float | None:
+        """Energimålerens stand i kWh. None uten måler, eller uten svar.
 
-        Det er bryteren som teller, ikke planen. Nekter vakten lasten, står
-        den av, og intervallet er ikke levert — da må det tas igjen. Slår
-        eieren den på for hånd, er vannet like varmt for det.
+        Uten en kjent effekt brukes måleren ikke: da regnes behovet i
+        timer, og kWh fra en måler er en annen enhet.
+        """
+        if not self._energy_entity or self.power_kw <= 0:
+            return None
+        value = self._read(self._energy_entity)
+        if value is None:
+            return None
+        unit = self._app.get_state(self._energy_entity, attribute="unit_of_measurement")
+        if unit == "Wh":
+            return value / 1000.0
+        if unit == "MWh":
+            return value * 1000.0
+        return value
+
+    def _since_last_report(self, now: datetime) -> float:
+        """Anslått energi siden måleren sist meldte fra, i kWh.
+
+        Standen henger etter. Uten dette ser det ut til å mangle et par
+        minutters energi akkurat idet et intervall slutter, og planen tar
+        et intervall til for å dekke en mangel som ikke finnes.
+        """
+        if self._app.get_state(self.switch_entity) != "on":
+            return 0.0
+        last_reported = getattr(self._app, "last_reported", None)
+        if last_reported is None:
+            return 0.0
+        reported = last_reported(self._energy_entity)
+        if not isinstance(reported, datetime):
+            return 0.0
+        lag = (now - reported).total_seconds()
+        if not 0 < lag <= MAX_METER_LAG_SECONDS:
+            return 0.0
+        return self._rate * lag / 3600.0
+
+    def _account(self, now: datetime, deadline: datetime | None) -> None:
+        """Bokfør energien lasten har fått siden perioden begynte.
+
+        Måleren når lasten har en: da er det levert det måleren sier, verken
+        mer eller mindre. En bereder som slår seg av på egen termostat har
+        ikke levert noe selv om bryteren står på, og en som fortsatt varmer
+        opp fra kaldt trekker kanskje ikke full effekt.
+
+        Uten måler regnes effekten ganger tiden bryteren har stått på. Det
+        er bryteren som teller, ikke planen: nekter vakten lasten, står den
+        av, og intervallet er ikke levert. Slår eieren den på for hånd, er
+        vannet like varmt for det.
 
         Ny frist betyr ny periode, og regnskapet begynner på null.
         """
         if deadline != self._delivered_for:
             self._delivered_for = deadline
-            self.delivered_hours = 0.0
+            self.delivered_kwh = 0.0
+            self._meter_base = None
         last, self._last_tick = self._last_tick, now
+
+        reading = self._read_meter()
+        if reading is not None:
+            if self._meter_base is None or reading < self._meter_base:
+                # Første avlesning i perioden, eller en måler som er
+                # nullstilt. Det som alt er bokført beholdes.
+                self._meter_base = reading - self.delivered_kwh
+            # Aldri nedover: var måleren borte en stund, kan tiden ha
+            # bokført litt mer enn måleren siden viser.
+            self.delivered_kwh = max(
+                self.delivered_kwh,
+                reading - self._meter_base + self._since_last_report(now),
+            )
+            self.metered = True
+            return
+
+        self.metered = False
         if last is None:
             return
         elapsed = (now - last).total_seconds()
         if not 0 < elapsed <= MAX_TICK_SECONDS:
             return
         if self._app.get_state(self.switch_entity) == "on":
-            self.delivered_hours += elapsed / 3600.0
+            self.delivered_kwh += self._rate * elapsed / 3600.0
 
     @property
     def deadline_hour(self) -> int:
@@ -288,27 +388,15 @@ class ScheduledLoad:
             return 0.0
         return persons * self._resolve(ac.kwh_per_person)
 
-    def _calculate_hours(self) -> float:
-        """Timebehovet, men aldri under vedlikeholdet."""
-        ac = self._auto_calc
-        if not ac:
+    def _demand_kwh(self, ac: AutoCalcConfig) -> float:
+        """Energien etterslepet og reserven ber om, uten vedlikeholdet.
+
+        Null uten en kjent effekt: da finnes det ingenting å gjøre energien
+        om til gangtid med.
+        """
+        if self._resolve(ac.power_kw) <= 0:
             return 0.0
-
-        return max(self._demand_hours(ac), self._resolve(ac.min_hours))
-
-    def _demand_hours(self, ac: AutoCalcConfig) -> float:
-        """Timene etterslepet og reserven ber om, uten gulvet."""
-        power = self._resolve(ac.power_kw)
-        if power <= 0:
-            return 0.0
-
-        kwh_needed = self._deficit_kwh(ac) + self._reserve_kwh(ac)
-        if kwh_needed <= 0:
-            return 0.0
-
-        # Rundes opp til nærmeste kvarter. Å runde ned ville systematisk
-        # levere litt for lite, hver eneste gang.
-        return ceil((kwh_needed / power) * 4) / 4
+        return max(self._deficit_kwh(ac) + self._reserve_kwh(ac), 0.0)
 
     def get_deadline(self, now: datetime) -> datetime | None:
         """Fristen: neste gang klokka slår fristtimen, eller en dato.
@@ -570,9 +658,13 @@ class ScheduledLoad:
             # Timene planen la ut nå. Lavere enn behovet når fristen ligger
             # bak de kjente prisene, og resten venter.
             "planned_hours": round(self.quota_hours, 2),
-            # Det lasten alt har gått mot denne fristen. `hours_needed` er
-            # det som gjenstår etter at dette er trukket fra.
+            # Det lasten alt har fått mot denne fristen. `hours_needed` og
+            # `energy_needed_kwh` er det som gjenstår etter at dette er
+            # trukket fra. `metered` sier om det er lest av måleren.
             "delivered_hours": round(self.delivered_hours, 2),
+            "energy_needed_kwh": round(self.energy_needed, 2),
+            "delivered_kwh": round(self.delivered_kwh, 2),
+            "metered": self.metered,
             "power_kw": self.power_kw,
             # Intervaller tatt selv om effektbudsjettet var fullt, fordi
             # fristen ellers ikke ville holdt.

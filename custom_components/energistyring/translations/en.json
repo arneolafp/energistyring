@@ -148,6 +148,7 @@
             "power_entity": "Power sensor (optional)",
             "deadline_entity": "Deadline",
             "hours_needed_entity": "Hours needed",
+            "energy_entity": "Energy meter (optional)",
             "schedule_enabled_entity": "Scheduling on/off",
             "demand_min_hours_entity": "Maintenance — hours per day",
             "demand_persons_entity": "Number of people",
@@ -162,6 +163,7 @@
             "power_entity": "When power is measured, the measurement is used instead of the estimate.",
             "deadline_entity": "A number helper holds the hour the load must be finished by each day: 7 means 07:00. A date-and-time helper holds one specific deadline, possibly several days ahead. The hours are then spread across the days and placed where each is cheapest, since prices are only known through tomorrow. Leave empty if the load should only be a shed candidate for the guard.",
             "hours_needed_entity": "Helper holding how many hours the load needs. They are placed in the cheapest slots before the deadline.",
+            "energy_entity": "The load's own counter in kWh. With it, what has been delivered is what actually passed through, not how long the switch was on. A water heater that cut out on its own thermostat has then delivered nothing. Without a meter, power times run time is used.",
             "schedule_enabled_entity": "Turn this off and the scheduler releases the load entirely. The guard can still shed it.",
             "demand_min_hours_entity": "Hours the load runs regardless, also when nobody is there, placed in the cheapest slots. Keeps the tank warm so arrival does not demand a full reheat on top of space heating. With people there the reserve is already larger and the floor does not bind. 0 turns maintenance off.",
             "demand_persons_entity": "Set this and the hours are computed rather than read from 'Hours needed'. The reserve follows occupancy: an empty cabin draws no hot water.",
@@ -182,6 +184,7 @@
             "power_entity": "Power sensor (optional)",
             "deadline_entity": "Deadline",
             "hours_needed_entity": "Hours needed",
+            "energy_entity": "Energy meter (optional)",
             "schedule_enabled_entity": "Scheduling on/off",
             "demand_min_hours_entity": "Maintenance — hours per day",
             "demand_persons_entity": "Number of people",
@@ -196,6 +199,7 @@
             "power_entity": "When power is measured, the measurement is used instead of the estimate.",
             "deadline_entity": "A number helper holds the hour the load must be finished by each day: 7 means 07:00. A date-and-time helper holds one specific deadline, possibly several days ahead. The hours are then spread across the days and placed where each is cheapest, since prices are only known through tomorrow. Leave empty if the load should only be a shed candidate for the guard.",
             "hours_needed_entity": "Helper holding how many hours the load needs. They are placed in the cheapest slots before the deadline.",
+            "energy_entity": "The load's own counter in kWh. With it, what has been delivered is what actually passed through, not how long the switch was on. A water heater that cut out on its own thermostat has then delivered nothing. Without a meter, power times run time is used.",
             "schedule_enabled_entity": "Turn this off and the scheduler releases the load entirely. The guard can still shed it.",
             "demand_min_hours_entity": "Hours the load runs regardless, also when nobody is there, placed in the cheapest slots. Keeps the tank warm so arrival does not demand a full reheat on top of space heating. With people there the reserve is already larger and the floor does not bind. 0 turns maintenance off.",
             "demand_persons_entity": "Set this and the hours are computed rather than read from 'Hours needed'. The reserve follows occupancy: an empty cabin draws no hot water.",
@@ -225,6 +229,7 @@
             "power_entity": "Power sensor (optional)",
             "deadline_entity": "Deadline",
             "hours_needed_entity": "Hours needed",
+            "energy_entity": "Energy meter (optional)",
             "demand_target_entity": "Target charge level (SP)",
             "demand_current_entity": "Charge level now (MV)",
             "demand_capacity_entity": "Battery capacity (kWh)",
@@ -237,6 +242,7 @@
             "power_entity": "When power is measured, the measurement is used instead of the estimate.",
             "deadline_entity": "A number helper holds the hour the load must be finished by each day: 7 means 07:00. A date-and-time helper holds one specific deadline, possibly several days ahead. The hours are then spread across the days and placed where each is cheapest, since prices are only known through tomorrow. Leave empty if the load should only be a shed candidate for the guard.",
             "hours_needed_entity": "Used only when the charge level is not set up. The hours are placed in the cheapest intervals before the deadline.",
+            "energy_entity": "The load's own counter in kWh. With it, what has been delivered is what actually passed through, not how long the switch was on. A water heater that cut out on its own thermostat has then delivered nothing. Without a meter, power times run time is used.",
             "demand_target_entity": "Helper holding the percentage the car should be charged to.",
             "demand_current_entity": "The sensor showing the car's charge level in percent. If it does not respond, the need is unknown and counted as zero — nothing is charged until it responds again.",
             "demand_capacity_entity": "Helper holding the size of the battery. Together with the two fields above it gives the hours needed: the missing percent, times the capacity, divided by the charging power. Add ten percent for charging losses.",
@@ -255,6 +261,7 @@
             "power_entity": "Power sensor (optional)",
             "deadline_entity": "Deadline",
             "hours_needed_entity": "Hours needed",
+            "energy_entity": "Energy meter (optional)",
             "demand_target_entity": "Target charge level (SP)",
             "demand_current_entity": "Charge level now (MV)",
             "demand_capacity_entity": "Battery capacity (kWh)",
@@ -267,6 +274,7 @@
             "power_entity": "When power is measured, the measurement is used instead of the estimate.",
             "deadline_entity": "A number helper holds the hour the load must be finished by each day: 7 means 07:00. A date-and-time helper holds one specific deadline, possibly several days ahead. The hours are then spread across the days and placed where each is cheapest, since prices are only known through tomorrow. Leave empty if the load should only be a shed candidate for the guard.",
             "hours_needed_entity": "Used only when the charge level is not set up. The hours are placed in the cheapest intervals before the deadline.",
+            "energy_entity": "The load's own counter in kWh. With it, what has been delivered is what actually passed through, not how long the switch was on. A water heater that cut out on its own thermostat has then delivered nothing. Without a meter, power times run time is used.",
             "demand_target_entity": "Helper holding the percentage the car should be charged to.",
             "demand_current_entity": "The sensor showing the car's charge level in percent. If it does not respond, the need is unknown and counted as zero — nothing is charged until it responds again.",
             "demand_capacity_entity": "Helper holding the size of the battery. Together with the two fields above it gives the hours needed: the missing percent, times the capacity, divided by the charging power. Add ten percent for charging losses.",
@@ -294,6 +302,7 @@
             "power_entity": "Power sensor (optional)",
             "deadline_entity": "Deadline",
             "hours_needed_entity": "Hours needed",
+            "energy_entity": "Energy meter (optional)",
             "max_price_entity": "Price cap",
             "schedule_enabled_entity": "Scheduling on/off"
           },
@@ -303,6 +312,7 @@
             "power_entity": "When power is measured, the measurement is used instead of the estimate.",
             "deadline_entity": "A number helper holds the hour the load must be finished by each day: 7 means 07:00. A date-and-time helper holds one specific deadline, possibly several days ahead. The hours are then spread across the days and placed where each is cheapest, since prices are only known through tomorrow. Leave empty if the load should only be a shed candidate for the guard.",
             "hours_needed_entity": "Helper holding how many hours the load needs. They are placed in the cheapest slots before the deadline.",
+            "energy_entity": "The load's own counter in kWh. With it, what has been delivered is what actually passed through, not how long the switch was on. A water heater that cut out on its own thermostat has then delivered nothing. Without a meter, power times run time is used.",
             "max_price_entity": "The load skips slots dearer than this, even if it then misses the deadline. 0 means no cap.",
             "schedule_enabled_entity": "Turn this off and the scheduler releases the load entirely. The guard can still shed it."
           }
@@ -318,6 +328,7 @@
             "power_entity": "Power sensor (optional)",
             "deadline_entity": "Deadline",
             "hours_needed_entity": "Hours needed",
+            "energy_entity": "Energy meter (optional)",
             "max_price_entity": "Price cap",
             "schedule_enabled_entity": "Scheduling on/off"
           },
@@ -327,6 +338,7 @@
             "power_entity": "When power is measured, the measurement is used instead of the estimate.",
             "deadline_entity": "A number helper holds the hour the load must be finished by each day: 7 means 07:00. A date-and-time helper holds one specific deadline, possibly several days ahead. The hours are then spread across the days and placed where each is cheapest, since prices are only known through tomorrow. Leave empty if the load should only be a shed candidate for the guard.",
             "hours_needed_entity": "Helper holding how many hours the load needs. They are placed in the cheapest slots before the deadline.",
+            "energy_entity": "The load's own counter in kWh. With it, what has been delivered is what actually passed through, not how long the switch was on. A water heater that cut out on its own thermostat has then delivered nothing. Without a meter, power times run time is used.",
             "max_price_entity": "The load skips slots dearer than this, even if it then misses the deadline. 0 means no cap.",
             "schedule_enabled_entity": "Turn this off and the scheduler releases the load entirely. The guard can still shed it."
           }
@@ -411,6 +423,7 @@
           "data": {
             "deadline_entity": "Deadline",
             "hours_needed_entity": "Hours needed",
+            "energy_entity": "Energy meter (optional)",
             "max_price_entity": "Price cap",
             "schedule_enabled_entity": "Scheduling on/off",
             "demand_min_hours_entity": "Maintenance — hours per day",
@@ -424,6 +437,7 @@
           "data_description": {
             "deadline_entity": "A number helper holds the hour the load must be finished by each day: 7 means 07:00. A date-and-time helper holds one specific deadline, possibly several days ahead. The hours are then spread across the days and placed where each is cheapest, since prices are only known through tomorrow. Leave empty if the load should only be a shed candidate for the guard.",
             "hours_needed_entity": "Helper holding how many hours the load needs. They are placed in the cheapest slots before the deadline.",
+            "energy_entity": "The load's own counter in kWh. With it, what has been delivered is what actually passed through, not how long the switch was on. A water heater that cut out on its own thermostat has then delivered nothing. Without a meter, power times run time is used.",
             "max_price_entity": "The load skips slots dearer than this, even if it then misses the deadline. 0 means no cap.",
             "schedule_enabled_entity": "Turn this off and the scheduler releases the load entirely. The guard can still shed it.",
             "demand_min_hours_entity": "Hours the load runs regardless, also when nobody is there, placed in the cheapest slots. Keeps the tank warm so arrival does not demand a full reheat on top of space heating. With people there the reserve is already larger and the floor does not bind. 0 turns maintenance off.",
@@ -440,6 +454,7 @@
           "data": {
             "deadline_entity": "Deadline",
             "hours_needed_entity": "Hours needed",
+            "energy_entity": "Energy meter (optional)",
             "max_price_entity": "Price cap",
             "schedule_enabled_entity": "Scheduling on/off",
             "demand_min_hours_entity": "Maintenance — hours per day",
@@ -453,6 +468,7 @@
           "data_description": {
             "deadline_entity": "A number helper holds the hour the load must be finished by each day: 7 means 07:00. A date-and-time helper holds one specific deadline, possibly several days ahead. The hours are then spread across the days and placed where each is cheapest, since prices are only known through tomorrow. Leave empty if the load should only be a shed candidate for the guard.",
             "hours_needed_entity": "Helper holding how many hours the load needs. They are placed in the cheapest slots before the deadline.",
+            "energy_entity": "The load's own counter in kWh. With it, what has been delivered is what actually passed through, not how long the switch was on. A water heater that cut out on its own thermostat has then delivered nothing. Without a meter, power times run time is used.",
             "max_price_entity": "The load skips slots dearer than this, even if it then misses the deadline. 0 means no cap.",
             "schedule_enabled_entity": "Turn this off and the scheduler releases the load entirely. The guard can still shed it.",
             "demand_min_hours_entity": "Hours the load runs regardless, also when nobody is there, placed in the cheapest slots. Keeps the tank warm so arrival does not demand a full reheat on top of space heating. With people there the reserve is already larger and the floor does not bind. 0 turns maintenance off.",

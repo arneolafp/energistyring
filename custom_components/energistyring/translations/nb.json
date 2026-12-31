@@ -148,6 +148,7 @@
             "power_entity": "Effektsensor (valgfri)",
             "deadline_entity": "Frist",
             "hours_needed_entity": "Timer som trengs",
+            "energy_entity": "Energimåler (valgfri)",
             "schedule_enabled_entity": "Av/på for planleggingen",
             "demand_min_hours_entity": "Vedlikehold — timer i døgnet",
             "demand_persons_entity": "Antall personer",
@@ -162,6 +163,7 @@
             "power_entity": "Måles effekten, brukes den i stedet for anslaget.",
             "deadline_entity": "En tallhjelper holder timen lasten skal være ferdig til hvert døgn: 7 betyr klokka 07. En dato-og-tid-hjelper holder én bestemt frist, gjerne flere døgn fram. Da fordeles timene over døgnene og legges der det er billigst i hvert, siden prisene bare er kjent ut morgendagen. La stå tom hvis lasten bare skal være en kuttkandidat for vakten.",
             "hours_needed_entity": "Hjelper som holder hvor mange timer lasten trenger. Timene legges i de billigste intervallene før fristen.",
+            "energy_entity": "Lastens egen teller i kWh. Med den regnes det som er levert av det som faktisk gikk gjennom, ikke av hvor lenge bryteren sto på. En bereder som slår seg av på egen termostat har da ikke «levert» noe. Uten måler regnes effekten ganger gangtiden.",
             "schedule_enabled_entity": "Slås denne av, slipper planleggeren lasten helt, og du styrer bryteren fritt. Vakten kan fortsatt kutte den.",
             "demand_min_hours_entity": "Timene lasten skal gå uansett, også når hytta er tom, lagt i de billigste intervallene. Holder tanken lunken, så ankomsten ikke krever full oppvarming oppå romvarmen. Er det folk der, er reserven allerede større, og gulvet binder ikke. 0 slår av vedlikeholdet.",
             "demand_persons_entity": "Settes dette, regnes timebehovet ut i stedet for å leses av «Timer som trengs». Reserven følger belegget: en tom hytte tapper ikke varmtvann.",
@@ -182,6 +184,7 @@
             "power_entity": "Effektsensor (valgfri)",
             "deadline_entity": "Frist",
             "hours_needed_entity": "Timer som trengs",
+            "energy_entity": "Energimåler (valgfri)",
             "schedule_enabled_entity": "Av/på for planleggingen",
             "demand_min_hours_entity": "Vedlikehold — timer i døgnet",
             "demand_persons_entity": "Antall personer",
@@ -196,6 +199,7 @@
             "power_entity": "Måles effekten, brukes den i stedet for anslaget.",
             "deadline_entity": "En tallhjelper holder timen lasten skal være ferdig til hvert døgn: 7 betyr klokka 07. En dato-og-tid-hjelper holder én bestemt frist, gjerne flere døgn fram. Da fordeles timene over døgnene og legges der det er billigst i hvert, siden prisene bare er kjent ut morgendagen. La stå tom hvis lasten bare skal være en kuttkandidat for vakten.",
             "hours_needed_entity": "Hjelper som holder hvor mange timer lasten trenger. Timene legges i de billigste intervallene før fristen.",
+            "energy_entity": "Lastens egen teller i kWh. Med den regnes det som er levert av det som faktisk gikk gjennom, ikke av hvor lenge bryteren sto på. En bereder som slår seg av på egen termostat har da ikke «levert» noe. Uten måler regnes effekten ganger gangtiden.",
             "schedule_enabled_entity": "Slås denne av, slipper planleggeren lasten helt, og du styrer bryteren fritt. Vakten kan fortsatt kutte den.",
             "demand_min_hours_entity": "Timene lasten skal gå uansett, også når hytta er tom, lagt i de billigste intervallene. Holder tanken lunken, så ankomsten ikke krever full oppvarming oppå romvarmen. Er det folk der, er reserven allerede større, og gulvet binder ikke. 0 slår av vedlikeholdet.",
             "demand_persons_entity": "Settes dette, regnes timebehovet ut i stedet for å leses av «Timer som trengs». Reserven følger belegget: en tom hytte tapper ikke varmtvann.",
@@ -225,6 +229,7 @@
             "power_entity": "Effektsensor (valgfri)",
             "deadline_entity": "Frist",
             "hours_needed_entity": "Timer som trengs",
+            "energy_entity": "Energimåler (valgfri)",
             "demand_target_entity": "Ønsket ladegrad (SP)",
             "demand_current_entity": "Ladegrad nå (MV)",
             "demand_capacity_entity": "Batterikapasitet (kWh)",
@@ -237,6 +242,7 @@
             "power_entity": "Måles effekten, brukes den i stedet for anslaget.",
             "deadline_entity": "En tallhjelper holder timen lasten skal være ferdig til hvert døgn: 7 betyr klokka 07. En dato-og-tid-hjelper holder én bestemt frist, gjerne flere døgn fram. Da fordeles timene over døgnene og legges der det er billigst i hvert, siden prisene bare er kjent ut morgendagen. La stå tom hvis lasten bare skal være en kuttkandidat for vakten.",
             "hours_needed_entity": "Brukes bare når ladegraden ikke er satt opp. Timene legges i de billigste intervallene før fristen.",
+            "energy_entity": "Lastens egen teller i kWh. Med den regnes det som er levert av det som faktisk gikk gjennom, ikke av hvor lenge bryteren sto på. En bereder som slår seg av på egen termostat har da ikke «levert» noe. Uten måler regnes effekten ganger gangtiden.",
             "demand_target_entity": "Hjelper som holder hvor mange prosent bilen skal lades til.",
             "demand_current_entity": "Sensoren som viser bilens ladegrad i prosent. Svarer den ikke, er behovet ukjent og regnes som null — da lades det ikke før den svarer igjen.",
             "demand_capacity_entity": "Hjelper som holder batteriets størrelse. Sammen med de to feltene over gir den timebehovet: prosentene som mangler, ganger kapasiteten, delt på ladeeffekten. Legg på ti prosent for ladetap.",
@@ -255,6 +261,7 @@
             "power_entity": "Effektsensor (valgfri)",
             "deadline_entity": "Frist",
             "hours_needed_entity": "Timer som trengs",
+            "energy_entity": "Energimåler (valgfri)",
             "demand_target_entity": "Ønsket ladegrad (SP)",
             "demand_current_entity": "Ladegrad nå (MV)",
             "demand_capacity_entity": "Batterikapasitet (kWh)",
@@ -267,6 +274,7 @@
             "power_entity": "Måles effekten, brukes den i stedet for anslaget.",
             "deadline_entity": "En tallhjelper holder timen lasten skal være ferdig til hvert døgn: 7 betyr klokka 07. En dato-og-tid-hjelper holder én bestemt frist, gjerne flere døgn fram. Da fordeles timene over døgnene og legges der det er billigst i hvert, siden prisene bare er kjent ut morgendagen. La stå tom hvis lasten bare skal være en kuttkandidat for vakten.",
             "hours_needed_entity": "Brukes bare når ladegraden ikke er satt opp. Timene legges i de billigste intervallene før fristen.",
+            "energy_entity": "Lastens egen teller i kWh. Med den regnes det som er levert av det som faktisk gikk gjennom, ikke av hvor lenge bryteren sto på. En bereder som slår seg av på egen termostat har da ikke «levert» noe. Uten måler regnes effekten ganger gangtiden.",
             "demand_target_entity": "Hjelper som holder hvor mange prosent bilen skal lades til.",
             "demand_current_entity": "Sensoren som viser bilens ladegrad i prosent. Svarer den ikke, er behovet ukjent og regnes som null — da lades det ikke før den svarer igjen.",
             "demand_capacity_entity": "Hjelper som holder batteriets størrelse. Sammen med de to feltene over gir den timebehovet: prosentene som mangler, ganger kapasiteten, delt på ladeeffekten. Legg på ti prosent for ladetap.",
@@ -294,6 +302,7 @@
             "power_entity": "Effektsensor (valgfri)",
             "deadline_entity": "Frist",
             "hours_needed_entity": "Timer som trengs",
+            "energy_entity": "Energimåler (valgfri)",
             "max_price_entity": "Pristak",
             "schedule_enabled_entity": "Av/på for planleggingen"
           },
@@ -303,6 +312,7 @@
             "power_entity": "Måles effekten, brukes den i stedet for anslaget.",
             "deadline_entity": "En tallhjelper holder timen lasten skal være ferdig til hvert døgn: 7 betyr klokka 07. En dato-og-tid-hjelper holder én bestemt frist, gjerne flere døgn fram. Da fordeles timene over døgnene og legges der det er billigst i hvert, siden prisene bare er kjent ut morgendagen. La stå tom hvis lasten bare skal være en kuttkandidat for vakten.",
             "hours_needed_entity": "Hjelper som holder hvor mange timer lasten trenger. Timene legges i de billigste intervallene før fristen.",
+            "energy_entity": "Lastens egen teller i kWh. Med den regnes det som er levert av det som faktisk gikk gjennom, ikke av hvor lenge bryteren sto på. En bereder som slår seg av på egen termostat har da ikke «levert» noe. Uten måler regnes effekten ganger gangtiden.",
             "max_price_entity": "Lasten står over intervaller dyrere enn dette, selv om den da ikke rekker fristen. 0 betyr intet tak.",
             "schedule_enabled_entity": "Slås denne av, slipper planleggeren lasten helt, og du styrer bryteren fritt. Vakten kan fortsatt kutte den."
           }
@@ -318,6 +328,7 @@
             "power_entity": "Effektsensor (valgfri)",
             "deadline_entity": "Frist",
             "hours_needed_entity": "Timer som trengs",
+            "energy_entity": "Energimåler (valgfri)",
             "max_price_entity": "Pristak",
             "schedule_enabled_entity": "Av/på for planleggingen"
           },
@@ -327,6 +338,7 @@
             "power_entity": "Måles effekten, brukes den i stedet for anslaget.",
             "deadline_entity": "En tallhjelper holder timen lasten skal være ferdig til hvert døgn: 7 betyr klokka 07. En dato-og-tid-hjelper holder én bestemt frist, gjerne flere døgn fram. Da fordeles timene over døgnene og legges der det er billigst i hvert, siden prisene bare er kjent ut morgendagen. La stå tom hvis lasten bare skal være en kuttkandidat for vakten.",
             "hours_needed_entity": "Hjelper som holder hvor mange timer lasten trenger. Timene legges i de billigste intervallene før fristen.",
+            "energy_entity": "Lastens egen teller i kWh. Med den regnes det som er levert av det som faktisk gikk gjennom, ikke av hvor lenge bryteren sto på. En bereder som slår seg av på egen termostat har da ikke «levert» noe. Uten måler regnes effekten ganger gangtiden.",
             "max_price_entity": "Lasten står over intervaller dyrere enn dette, selv om den da ikke rekker fristen. 0 betyr intet tak.",
             "schedule_enabled_entity": "Slås denne av, slipper planleggeren lasten helt, og du styrer bryteren fritt. Vakten kan fortsatt kutte den."
           }
@@ -411,6 +423,7 @@
           "data": {
             "deadline_entity": "Frist",
             "hours_needed_entity": "Timer som trengs",
+            "energy_entity": "Energimåler (valgfri)",
             "max_price_entity": "Pristak",
             "schedule_enabled_entity": "Av/på for planleggingen",
             "demand_min_hours_entity": "Vedlikehold — timer i døgnet",
@@ -424,6 +437,7 @@
           "data_description": {
             "deadline_entity": "En tallhjelper holder timen lasten skal være ferdig til hvert døgn: 7 betyr klokka 07. En dato-og-tid-hjelper holder én bestemt frist, gjerne flere døgn fram. Da fordeles timene over døgnene og legges der det er billigst i hvert, siden prisene bare er kjent ut morgendagen. La stå tom hvis lasten bare skal være en kuttkandidat for vakten.",
             "hours_needed_entity": "Hjelper som holder hvor mange timer lasten trenger. Timene legges i de billigste intervallene før fristen.",
+            "energy_entity": "Lastens egen teller i kWh. Med den regnes det som er levert av det som faktisk gikk gjennom, ikke av hvor lenge bryteren sto på. En bereder som slår seg av på egen termostat har da ikke «levert» noe. Uten måler regnes effekten ganger gangtiden.",
             "max_price_entity": "Lasten står over intervaller dyrere enn dette, selv om den da ikke rekker fristen. 0 betyr intet tak.",
             "schedule_enabled_entity": "Slås denne av, slipper planleggeren lasten helt, og du styrer bryteren fritt. Vakten kan fortsatt kutte den.",
             "demand_min_hours_entity": "Timene lasten skal gå uansett, også når hytta er tom, lagt i de billigste intervallene. Holder tanken lunken, så ankomsten ikke krever full oppvarming oppå romvarmen. Er det folk der, er reserven allerede større, og gulvet binder ikke. 0 slår av vedlikeholdet.",
@@ -440,6 +454,7 @@
           "data": {
             "deadline_entity": "Frist",
             "hours_needed_entity": "Timer som trengs",
+            "energy_entity": "Energimåler (valgfri)",
             "max_price_entity": "Pristak",
             "schedule_enabled_entity": "Av/på for planleggingen",
             "demand_min_hours_entity": "Vedlikehold — timer i døgnet",
@@ -453,6 +468,7 @@
           "data_description": {
             "deadline_entity": "En tallhjelper holder timen lasten skal være ferdig til hvert døgn: 7 betyr klokka 07. En dato-og-tid-hjelper holder én bestemt frist, gjerne flere døgn fram. Da fordeles timene over døgnene og legges der det er billigst i hvert, siden prisene bare er kjent ut morgendagen. La stå tom hvis lasten bare skal være en kuttkandidat for vakten.",
             "hours_needed_entity": "Hjelper som holder hvor mange timer lasten trenger. Timene legges i de billigste intervallene før fristen.",
+            "energy_entity": "Lastens egen teller i kWh. Med den regnes det som er levert av det som faktisk gikk gjennom, ikke av hvor lenge bryteren sto på. En bereder som slår seg av på egen termostat har da ikke «levert» noe. Uten måler regnes effekten ganger gangtiden.",
             "max_price_entity": "Lasten står over intervaller dyrere enn dette, selv om den da ikke rekker fristen. 0 betyr intet tak.",
             "schedule_enabled_entity": "Slås denne av, slipper planleggeren lasten helt, og du styrer bryteren fritt. Vakten kan fortsatt kutte den.",
             "demand_min_hours_entity": "Timene lasten skal gå uansett, også når hytta er tom, lagt i de billigste intervallene. Holder tanken lunken, så ankomsten ikke krever full oppvarming oppå romvarmen. Er det folk der, er reserven allerede større, og gulvet binder ikke. 0 slår av vedlikeholdet.",

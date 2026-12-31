@@ -298,6 +298,26 @@ om prisene senere i perioden. Er fristen passert, tømmes planen til du setter
 en ny. Attributtene `deadline` og `planned_hours` på plansensoren viser
 fristen og hvor mange timer som er lagt ut nå.
 
+#### Behovet er energi
+
+Planleggeren regner behovet i kWh. «Timer som trengs» ganges med lastens
+effekt, og ladegrad og personer gir energi direkte. Timer er det energien
+blir til når intervaller skal velges, ikke det som bokføres.
+
+Det lasten alt har fått mot fristen trekkes fra. Med en **energimåler** på
+lasten (valgfritt felt, en teller i kWh) er levert det som faktisk gikk
+gjennom. En bereder som slår seg av på egen termostat har da ikke levert noe
+selv om bryteren står på, og en last som trekker mindre enn merkeeffekten får
+gå lenger. Uten måler regnes effekten ganger tiden bryteren har stått på.
+
+Et behov som leses av en måling, som ladegraden, synker av seg selv og
+trekkes ikke fra én gang til. Ny frist nullstiller regnskapet.
+
+Planen regner fortsatt med merkeeffekten når den velger intervaller. Trekker
+lasten mindre, oppdages det først mens den går, og er de billigste timene de
+siste før fristen, rekker den ikke å ta igjen alt. Plansensoren viser
+`energy_needed_kwh`, `delivered_kwh` og `metered` per last.
+
 #### Effektbudsjett
 
 Hver last for seg velger de billigste intervallene, og da velger alle de
