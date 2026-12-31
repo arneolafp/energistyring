@@ -984,3 +984,132 @@ class TestReserveIBudsjettet:
         sammen = self._starts(vvb) & self._starts(lader)
         assert sammen
         assert all(s.hour != stengt for s in sammen)
+
+
+class TestLevertTid:
+    """Et fast timebehov krymper mens lasten går."""
+
+    START = datetime(2026, 3, 21, 0, 0, tzinfo=TZ)
+
+    def _load(self, states, config=None):
+        app = MagicMock()
+        app.get_state = MagicMock(side_effect=lambda e, **kw: states.get(e, "unknown"))
+        engine = MagicMock(spec=PriceEngine)
+        known = make_slots(SAMPLE_PRICES)
+        engine.get_available_slots = MagicMock(
+            side_effect=lambda n, d, s=None: sorted(
+                [slot for slot in known if slot.end > n and slot.start < d]
+            )
+        )
+        cfg = {
+            "name": "VVB", "switch": "switch.vvb", "power_kw": 2.0,
+            "hours_needed_entity": "input_number.vvb_timer",
+            "deadline_entity": "input_number.vvb_deadline",
+        }
+        cfg.update(config or {})
+        return ScheduledLoad(app, engine, cfg)
+
+    def _run(self, load, states, start, end, step=20):
+        """Kjør planleggeren og la bryteren følge planen, som i drift."""
+        on_seconds = 0
+        t = start
+        while t < end:
+            load.update_schedule(t)
+            on = load.should_be_on(t)
+            states["switch.vvb"] = "on" if on else "off"
+            if on:
+                on_seconds += step
+            t += timedelta(seconds=step)
+        return on_seconds / 3600.0
+
+    def test_gaar_timene_den_ble_bedt_om_og_ikke_til_fristen(self):
+        """Feilen fra natt til 31.12: to timer bedt om, frist kl. 06. Uten
+        regnskap velges to nye timer ved hvert tikk, og lasten går fra
+        den første planlagte timen og helt fram."""
+        states = {"input_number.vvb_timer": "2", "input_number.vvb_deadline": "6",
+                  "switch.vvb": "off"}
+        load = self._load(states)
+        hours = self._run(load, states, self.START, self.START + timedelta(hours=6))
+        assert abs(hours - 2.0) < 0.05
+
+    def test_gaar_i_de_billigste_timene(self):
+        states = {"input_number.vvb_timer": "2", "input_number.vvb_deadline": "6",
+                  "switch.vvb": "off"}
+        load = self._load(states)
+        load.update_schedule(self.START)
+        planlagt = {s.start.hour for s in load.schedule}
+        gikk = set()
+        t = self.START
+        while t < self.START + timedelta(hours=6):
+            load.update_schedule(t)
+            on = load.should_be_on(t)
+            states["switch.vvb"] = "on" if on else "off"
+            if on:
+                gikk.add(t.hour)
+            t += timedelta(seconds=20)
+        assert gikk == planlagt
+
+    def test_nektet_last_har_ikke_levert(self):
+        """Vakten holder bryteren av gjennom et planlagt intervall. Det er
+        ikke levert, og behovet står."""
+        states = {"input_number.vvb_timer": "2", "input_number.vvb_deadline": "6",
+                  "switch.vvb": "off"}
+        load = self._load(states)
+        t = self.START
+        while t < self.START + timedelta(hours=6):
+            load.update_schedule(t)
+            t += timedelta(seconds=20)
+        assert load.delivered_hours == 0.0
+
+    def test_ny_frist_nullstiller(self):
+        states = {"input_number.vvb_timer": "2", "input_number.vvb_deadline": "6",
+                  "switch.vvb": "off"}
+        load = self._load(states)
+        self._run(load, states, self.START, self.START + timedelta(hours=6))
+        assert load.delivered_hours > 1.9
+        load.update_schedule(self.START + timedelta(hours=6, seconds=20))
+        assert load.delivered_hours == 0.0
+        assert load.hours_needed == 2.0
+
+    def test_hull_mellom_tikk_er_ikke_levert(self):
+        states = {"input_number.vvb_timer": "2", "input_number.vvb_deadline": "6",
+                  "switch.vvb": "on"}
+        load = self._load(states)
+        load.update_schedule(self.START)
+        load.update_schedule(self.START + timedelta(minutes=30))
+        assert load.delivered_hours == 0.0
+
+    def test_sekunder_som_mangler_gir_ikke_et_ekstra_intervall(self):
+        """Bryteren slår inn 25 sekunder ut i timen. Resten skal ikke
+        rundes opp til en time til."""
+        states = {"input_number.vvb_timer": "2", "input_number.vvb_deadline": "6",
+                  "switch.vvb": "off"}
+        load = self._load(states)
+        load.delivered_hours = 1.0 - 25 / 3600
+        load._delivered_for = load.get_deadline(self.START)
+        assert load.hours_needed == 1.0
+
+    def test_maalt_behov_trekkes_ikke_fra_to_ganger(self):
+        """Laderen: behovet leses av ladegraden, som synker av seg selv."""
+        states = {
+            "input_number.vvb_deadline": "6", "switch.vvb": "on",
+            "input_number.maal": "80", "sensor.soc": "70",
+        }
+        load = self._load(states, {"auto_calc": {
+            "target_entity": "input_number.maal", "current_entity": "sensor.soc",
+            "power_kw": 2.0, "capacity": 80.0, "unit_type": "percent",
+        }})
+        need = load.hours_needed
+        assert need == 4.0
+        load.update_schedule(self.START)
+        load.update_schedule(self.START + timedelta(seconds=60))
+        load.update_schedule(self.START + timedelta(seconds=120))
+        assert load.delivered_hours > 0
+        assert load.hours_needed == need
+
+    def test_vedlikehold_uten_maaling_krymper(self):
+        """Berederen uten føler: bare vedlikeholdstimene, og de er faste."""
+        states = {"input_number.vvb_deadline": "6", "switch.vvb": "off"}
+        load = self._load(states, {"auto_calc": {"power_kw": 2.0, "min_hours": 2.0}})
+        hours = self._run(load, states, self.START, self.START + timedelta(hours=6))
+        assert abs(hours - 2.0) < 0.05

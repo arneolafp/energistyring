@@ -86,6 +86,16 @@ class AutoCalcConfig:
     power_kw: float | str = 0.0
 
 
+# Lengste avstand mellom to tikk som fortsatt bokføres som gangtid. Lengre
+# enn dette er et hull — en omstart, en hengt løkke — og et hull er ikke
+# levert tid.
+MAX_TICK_SECONDS = 120.0
+# Så mye kan mangle på et helt intervall før det regnes som levert. Bryteren
+# slår inn noen sekunder ut i intervallet, og uten slingringsmonn ville den
+# resten bli rundet opp til et helt intervall til.
+DELIVERED_TOLERANCE_HOURS = 0.03
+
+
 class ScheduledLoad:
     """En bryterlast som skal gå i de billigste intervallene."""
 
@@ -128,6 +138,13 @@ class ScheduledLoad:
         self.quota_hours: float = 0.0
         # Intervaller planen måtte ta selv om budsjettet var brukt opp.
         self.over_budget_slots: int = 0
+        # Timene lasten alt har gått mot fristen som gjelder nå. Et behov
+        # som er et fast timetall krymper ikke av seg selv mens lasten går;
+        # uten dette velges like mange nye timer ved hvert tikk, og lasten
+        # går til fristen i stedet for timene den ble bedt om.
+        self.delivered_hours: float = 0.0
+        self._delivered_for: datetime | None = None
+        self._last_tick: datetime | None = None
 
     # -- det som leses ---------------------------------------------------
 
@@ -144,9 +161,65 @@ class ScheduledLoad:
 
     @property
     def hours_needed(self) -> float:
-        if self._auto_calc:
-            return self._calculate_hours()
-        return self._get_float(self._hours_needed_entity, 0.0)
+        """Timene som gjenstår før fristen.
+
+        Det som er levert trekkes fra den delen av behovet som ikke måles.
+        Et behov lest av en måling — ladegraden, tanktemperaturen — synker
+        av seg selv mens lasten går, og skal ikke trekkes fra én gang til.
+        """
+        if not self._auto_calc:
+            total = self._get_float(self._hours_needed_entity, 0.0)
+            return self._remaining(total)
+
+        ac = self._auto_calc
+        demand = self._demand_hours(ac)
+        floor = self._resolve(ac.min_hours)
+        if self._is_measured(ac):
+            # Etterslepet følger målingen. Bare vedlikeholdet er et fast
+            # timetall, og bare det krymper med det som er levert.
+            return max(demand, self._remaining(floor))
+        return self._remaining(max(demand, floor))
+
+    def _remaining(self, hours: float) -> float:
+        left = hours - self.delivered_hours
+        if left <= 0:
+            return 0.0
+        # Mangler det bare sekunder på et helt kvarter, er kvarteret levert.
+        quarters = left * 4
+        whole = int(quarters)
+        if quarters - whole < DELIVERED_TOLERANCE_HOURS * 4:
+            return whole / 4
+        return left
+
+    def _is_measured(self, ac: AutoCalcConfig) -> bool:
+        """Om behovet leses av en måling som svarer."""
+        if not (ac.target_entity and ac.current_entity):
+            return False
+        return (
+            self._read(ac.target_entity) is not None
+            and self._read(ac.current_entity) is not None
+        )
+
+    def _account(self, now: datetime, deadline: datetime | None) -> None:
+        """Bokfør tiden lasten har gått siden forrige tikk.
+
+        Det er bryteren som teller, ikke planen. Nekter vakten lasten, står
+        den av, og intervallet er ikke levert — da må det tas igjen. Slår
+        eieren den på for hånd, er vannet like varmt for det.
+
+        Ny frist betyr ny periode, og regnskapet begynner på null.
+        """
+        if deadline != self._delivered_for:
+            self._delivered_for = deadline
+            self.delivered_hours = 0.0
+        last, self._last_tick = self._last_tick, now
+        if last is None:
+            return
+        elapsed = (now - last).total_seconds()
+        if not 0 < elapsed <= MAX_TICK_SECONDS:
+            return
+        if self._app.get_state(self.switch_entity) == "on":
+            self.delivered_hours += elapsed / 3600.0
 
     @property
     def deadline_hour(self) -> int:
@@ -330,8 +403,9 @@ class ScheduledLoad:
         ventes å trekke i et intervall, og går av budsjettet før lastene
         får noe. Se `plan_loads`.
         """
-        hours = self.hours_needed
         self.deadline = self.get_deadline(now)
+        self._account(now, self.deadline)
+        hours = self.hours_needed
         self.quota_hours = 0.0
         self.over_budget_slots = 0
         if hours <= 0:
@@ -496,6 +570,9 @@ class ScheduledLoad:
             # Timene planen la ut nå. Lavere enn behovet når fristen ligger
             # bak de kjente prisene, og resten venter.
             "planned_hours": round(self.quota_hours, 2),
+            # Det lasten alt har gått mot denne fristen. `hours_needed` er
+            # det som gjenstår etter at dette er trukket fra.
+            "delivered_hours": round(self.delivered_hours, 2),
             "power_kw": self.power_kw,
             # Intervaller tatt selv om effektbudsjettet var fullt, fordi
             # fristen ellers ikke ville holdt.
