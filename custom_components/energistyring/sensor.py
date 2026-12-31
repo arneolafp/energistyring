@@ -429,7 +429,20 @@ class StatusSensor(EnergistyringEntity, SensorEntity):
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
-        return dict(self.coordinator.adapter.status.get("attributes", {}))
+        attrs = dict(self.coordinator.adapter.status.get("attributes", {}))
+        # Hendelsene: hvor mange som er laget, og hvor mange som venter på
+        # å bli sendt. En kø som bare vokser betyr at mottakeren er borte.
+        events = self.coordinator.events
+        last = events.last
+        attrs["events"] = {
+            "topic": self.coordinator.event_topic or None,
+            "emitted": events.emitted,
+            "pending": len(events.pending),
+            "dropped": events.dropped,
+            "last_type": None if last is None else last["type"],
+            "last_ts": None if last is None else last["ts"],
+        }
+        return attrs
 
 
 class MonthPeakSensor(EnergistyringEntity, SensorEntity):

@@ -3,16 +3,20 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.event import (
+    async_track_state_change_event,
     async_track_time_change,
     async_track_time_interval,
 )
+from homeassistant.helpers.storage import Store
+from homeassistant.loader import async_get_loaded_integration
 from homeassistant.helpers.start import async_at_started
 from homeassistant.util import dt as dt_util
 
@@ -47,6 +51,8 @@ from .const import (
     CONF_MARGIN,
     CONF_MIN_SHED,
     CONF_PLAN_RESERVE,
+    CONF_EVENT_ENTITIES,
+    CONF_EVENT_TOPIC,
     CONF_POWER_SOURCE,
     CONF_RESTORE_MARGIN,
     CONF_SETTLE,
@@ -58,6 +64,7 @@ from .const import (
     DEFAULT_RESTORE_MARGIN,
     DEFAULT_SETTLE,
     DEFAULT_SMOOTHING,
+    DOMAIN,
 )
 from .datasources import ROLE_GRID, Reading, absorb_readings, import_sources
 from .ha_adapter import HomeAssistantAdapter
@@ -81,6 +88,17 @@ from .metering import (
 )
 from .load_resolver import LoadResolution, LoadResolver
 from .baseload import BaseloadProfile
+from .events import (
+    GUARD_ACTION,
+    HOUR_CLOSED,
+    LOAD_RUN,
+    STATE_CHANGED,
+    EventLog,
+    HourBook,
+    RunTracker,
+    utc_iso,
+)
+from .load_schedule import LAYER as PLAN_LAYER
 from .load_schedule import ScheduledLoad, plan_loads
 from .load_writer import LoadWriter
 from .price_engine import GridTariff, PriceEngine
@@ -167,9 +185,9 @@ class EnergistyringCoordinator:
             if price_entity
             else None
         )
-        # Målerne til de planlagte lastene: (bryter, effektsensor, kW). Det
-        # de trekker holdes utenfor grunnforbruket som læres.
-        self._planned_meters: list[tuple[str, str | None, float]] = []
+        # Målerne til de planlagte lastene. Det de trekker holdes utenfor
+        # grunnforbruket som læres, og bokføres per time og per kjøring.
+        self._planned_meters: list[dict[str, Any]] = []
         self.scheduled_loads: list[ScheduledLoad] = self._build_scheduled_loads()
         # Lært forbruk utenom de planlagte lastene, per klokketime. Det er
         # dette som gjør effektbudsjettet til noe ingen trenger å stille på.
@@ -177,6 +195,25 @@ class EnergistyringCoordinator:
         self.plan_reserve: float = float(options.get(CONF_PLAN_RESERVE, 0.0) or 0.0)
         self.plan_budget_kw: float | None = None
         self.plan_occupied: dict[datetime, float] = {}
+
+        # Hendelsene: det styringen gjorde og hva som kom ut av det. Alltid
+        # på Home Assistants hendelsesbuss; over MQTT når et emne er satt.
+        # Da venter de i en kø som lagres, så et brudd ikke lager hull.
+        self.event_topic: str = (
+            str(options.get(CONF_EVENT_TOPIC) or "").strip().strip("/")
+        )
+        self.event_entities: list[str] = list(options.get(CONF_EVENT_ENTITIES) or [])
+        self.events = EventLog(
+            instance=hass.config.location_name or "", version=self._version()
+        )
+        self._event_store: Store = Store(
+            hass, 1, f"{DOMAIN}.{entry.entry_id}.events"
+        )
+        self._hour_book = HourBook()
+        self._runs = RunTracker()
+        self._publishing = False
+        self._prev_limit: tuple[float, str] = (0.0, "")
+        self._unsub_events: Any = None
 
         self.guard = PeakGuard(
             self.adapter,
@@ -279,11 +316,13 @@ class EnergistyringCoordinator:
                 cfg["auto_calc"] = demand
             loads.append(ScheduledLoad(self.adapter, self.price_engine, cfg))
             self._planned_meters.append(
-                (
-                    entity,
-                    data.get(CONF_POWER_ENTITY),
-                    float(data.get(CONF_POWER_KW, 0.0) or 0.0),
-                )
+                {
+                    "entity": entity,
+                    "name": sub.title or entity,
+                    "power_entity": data.get(CONF_POWER_ENTITY),
+                    "energy_entity": data.get(CONF_ENERGY_ENTITY),
+                    "power_kw": float(data.get(CONF_POWER_KW, 0.0) or 0.0),
+                }
             )
         return loads
 
@@ -361,23 +400,203 @@ class EnergistyringCoordinator:
             return None
         return max(self.limit - self.reserve_at(now), 0.0)
 
-    def _planned_draw_kw(self) -> float:
-        """Det de planlagte lastene trekker nå, i kW.
+    def _planned_draw(self) -> dict[str, float]:
+        """Det hver planlagt last trekker nå, i kW.
 
         Effektsensoren når lasten har en som svarer. Ellers merkeeffekten
         mens bryteren står på — grovt, men bedre enn å la en bereder uten
         måler bli bokført som grunnforbruk.
         """
-        total = 0.0
-        for switch, sensor, power_kw in self._planned_meters:
+        draw: dict[str, float] = {}
+        for meter in self._planned_meters:
+            sensor = meter["power_entity"]
             measured = self._read_kw(sensor) if sensor else None
-            if measured is not None:
-                total += measured
+            if measured is None:
+                state = self.hass.states.get(meter["entity"])
+                on = state is not None and state.state == "on"
+                measured = meter["power_kw"] if on else 0.0
+            draw[meter["name"]] = measured
+        return draw
+
+    # -- hendelsene ----------------------------------------------------
+
+    def _version(self) -> str:
+        try:
+            return str(async_get_loaded_integration(self.hass, DOMAIN).version or "")
+        except Exception:  # noqa: BLE001 - versjonen er pynt, ikke styring
+            return ""
+
+    def _emit(self, kind: str, at: datetime, data: dict[str, Any]) -> None:
+        """Lag en hendelse og send den ut.
+
+        En feil her skal aldri nå styringa. Hendelsene forteller hva som
+        skjedde; de er ikke en del av det som skjer.
+        """
+        try:
+            event = self.events.emit(kind, at, data)
+            self.hass.bus.async_fire(f"{DOMAIN}_event", event)
+            if not self.event_topic:
+                # Ingen mottaker er satt opp. Da er bussen eneste vei ut,
+                # og det finnes ingenting å vente på.
+                self.events.clear()
+                return
+            self._event_store.async_delay_save(lambda: self.events.pending, 30)
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("Energistyring: kunne ikke lage hendelsen %s", kind)
+
+    async def async_load_events(self) -> None:
+        """Hent køen fra forrige kjøring. Det som ikke ble levert da, går nå."""
+        if not self.event_topic:
+            return
+        try:
+            self.events.restore(await self._event_store.async_load())
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("Energistyring: kunne ikke lese hendelseskøen")
+
+    def _schedule_publish(self) -> None:
+        if not self.event_topic or self._publishing or not self.events.pending:
+            return
+        self._publishing = True
+        self.hass.async_create_task(self._async_publish_events())
+
+    async def _async_publish_events(self) -> None:
+        """Send køen over MQTT. Det som ikke går, blir liggende til neste gang."""
+        sent: set[str] = set()
+        try:
+            from homeassistant.components import mqtt
+
+            try:
+                if not mqtt.is_connected(self.hass):
+                    return
+            except KeyError:
+                # MQTT er ikke satt opp i Home Assistant.
+                return
+            # En bit av gangen, så en lang kø etter et brudd ikke sendes i
+            # ett jafs.
+            for event in self.events.pending[:200]:
+                await mqtt.async_publish(
+                    self.hass,
+                    f"{self.event_topic}/{event['type']}",
+                    json.dumps(event, ensure_ascii=False),
+                    qos=1,
+                    retain=False,
+                )
+                sent.add(event["id"])
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.debug("Energistyring: hendelsene ble ikke sendt: %s", err)
+        finally:
+            if sent:
+                self.events.delivered(sent)
+                self._event_store.async_delay_save(lambda: self.events.pending, 30)
+            self._publishing = False
+
+    def _read_number(self, entity_id: str | None) -> float | None:
+        if not entity_id:
+            return None
+        state = self.hass.states.get(entity_id)
+        if state is None:
+            return None
+        try:
+            return float(state.state)
+        except (TypeError, ValueError):
+            return None
+
+    def _read_energy(self, entity_id: str | None) -> float | None:
+        """Energimålerens stand i kWh."""
+        value = self._read_number(entity_id)
+        if value is None:
+            return None
+        unit = self.hass.states.get(entity_id).attributes.get("unit_of_measurement")
+        if unit == "Wh":
+            return value / 1000.0
+        if unit == "MWh":
+            return value * 1000.0
+        return value
+
+    def _emit_hour_closed(self, now: datetime) -> None:
+        """Timen som nettopp gikk: hva den endte på, og mot hvilken grense."""
+        if self._hour is None:
+            return
+        day, hour = self._hour
+        start = datetime.combine(day, time(hour), tzinfo=now.tzinfo)
+        kwh = self.energy.last_completed
+        limit, reason = self._prev_limit
+        tested = self._hour_tested_at
+        closed = self.baseload.last_closed
+        states = {}
+        for entity_id in self.event_entities:
+            state = self.hass.states.get(entity_id)
+            states[entity_id] = None if state is None else state.state
+        self._emit(
+            HOUR_CLOSED,
+            now,
+            {
+                "hour_start": utc_iso(start),
+                "local_hour": hour,
+                "kwh": None if kwh is None else round(kwh, 3),
+                "limit_kwh": round(limit, 3),
+                "limit_reason": reason,
+                # Om prognosen brøt grensen i løpet av timen, og hvor mye
+                # timen endte over den grensen vakten da forsøkte å holde.
+                "tested": tested is not None,
+                "overshoot_kwh": (
+                    round(max(kwh - tested, 0.0), 3)
+                    if kwh is not None and tested is not None
+                    else 0.0
+                ),
+                "loads_kwh": self._hour_book.close(),
+                "baseload_kw": (
+                    round(closed[1], 3) if closed and closed[0] == hour else None
+                ),
+                "outdoor_c": self._read_number(self.outdoor_temp_entity),
+                "states": states,
+            },
+        )
+
+    @staticmethod
+    def _cause(resolution: LoadResolution) -> str:
+        """Hvem som bestemmer over lasten akkurat nå."""
+        if resolution.vetoed:
+            return "vakt"
+        if PLAN_LAYER in resolution.layers:
+            return "plan"
+        if resolution.untouched:
+            return "manuell"
+        return "annet"
+
+    def _track_runs(self, now: datetime) -> None:
+        for meter in self._planned_meters:
+            entity = meter["entity"]
+            state = self.hass.states.get(entity)
+            if state is None or state.state not in ("on", "off"):
                 continue
-            state = self.hass.states.get(switch)
-            if state is not None and state.state == "on":
-                total += power_kw
-        return total
+            run = self._runs.update(
+                now,
+                entity,
+                meter["name"],
+                state.state == "on",
+                self._read_energy(meter["energy_entity"]),
+                meter["power_kw"],
+                self._cause(self.load_resolver.resolve(entity)),
+            )
+            if run:
+                self._emit(LOAD_RUN, now, run)
+
+    @callback
+    def _async_state_changed(self, event: Any) -> None:
+        old = event.data.get("old_state")
+        new = event.data.get("new_state")
+        if new is None or (old is not None and old.state == new.state):
+            return
+        self._emit(
+            STATE_CHANGED,
+            dt_util.utcnow(),
+            {
+                "entity": event.data.get("entity_id"),
+                "old": None if old is None else old.state,
+                "new": new.state,
+            },
+        )
 
     def _read_kw(self, entity_id: str) -> float | None:
         state = self.hass.states.get(entity_id)
@@ -416,6 +635,10 @@ class EnergistyringCoordinator:
         self._unsub = async_track_time_interval(
             self.hass, self._async_tick, timedelta(seconds=self.interval)
         )
+        if self.event_entities:
+            self._unsub_events = async_track_state_change_event(
+                self.hass, self.event_entities, self._async_state_changed
+            )
         # async_track_time_interval venter et helt intervall før første kall.
         # Uten dette står entitetene på startverdier i opptil 20 sekunder
         # etter hver omstart.
@@ -441,6 +664,9 @@ class EnergistyringCoordinator:
         for unsub in self._unsub_import:
             unsub()
         self._unsub_import = []
+        if self._unsub_events:
+            self._unsub_events()
+            self._unsub_events = None
 
     # -- datagrunnlaget ------------------------------------------------
 
@@ -571,6 +797,9 @@ class EnergistyringCoordinator:
             for notify in self._listeners:
                 notify()
             self.guard.update(now)
+            for action in self.guard.actions:
+                self._emit(GUARD_ACTION, now, action)
+            self.guard.actions.clear()
             # Vakten har meldt inn eller sluppet ønsker. Nå settes resultatet.
             self.writer.apply(self.guard.resolve_targets())
             # Planleggeren melder etter vakten, slik at begge ønskene ligger
@@ -578,10 +807,15 @@ class EnergistyringCoordinator:
             # rolle for utfallet — nektet vinner uansett hvem som kom først.
             self._submit_schedule(now)
             self.load_writer.apply(self._resolve_loads())
+            self._track_runs(now)
+            self._schedule_publish()
         except Exception:  # noqa: BLE001 - a bad tick must not kill the timer
             _LOGGER.exception("Energistyring: feil i kontrolløkka")
 
     def _measure(self, now: datetime) -> None:
+        # Grensen slik den sto forrige runde. Når timen snur, er det den
+        # som gjaldt for timen som gikk.
+        self._prev_limit = (self.limit, self.limit_reason)
         self.limit, self.limit_reason = self._resolve_limit(now)
 
         watts = self._read_power()
@@ -590,13 +824,16 @@ class EnergistyringCoordinator:
             # the gap as zero consumption.
             return
 
-        self.baseload.sample(now, watts / 1000.0, self._planned_draw_kw())
+        draw = self._planned_draw()
+        self._hour_book.add(now, draw)
+        self.baseload.sample(now, watts / 1000.0, sum(draw.values()))
         self.smoother.add(now, watts)
         self.smoothed_watts = self.smoother.mean()
 
         hour = (now.date(), now.hour)
         self.energy.update(now, watts)
         if self._hour is not None and hour != self._hour:
+            self._emit_hour_closed(now)
             self._learn_from_completed_hour()
         self._hour = hour
 

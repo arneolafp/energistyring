@@ -463,6 +463,57 @@ De to første er ikke det samme, og det er grunnen til at sensoren finnes. Ser
 du bare at lasten står av, ser det ut som planleggeren ikke virker — mens den
 i virkeligheten ble overstyrt av vakten, som gjorde jobben sin.
 
+### Hendelser
+
+Home Assistant husker målinger, men ikke beslutninger. Hva vakten kuttet,
+hvor mye en last fikk og hvordan timen endte mot grensen er borte etter ti
+døgn. Energistyring sender derfor det den gjør som hendelser med fast form.
+
+Hendelsene går alltid på Home Assistants hendelsesbuss som
+`energistyring_event`. Settes et **MQTT-emne** under Hendelser i
+innstillingene, sendes de også dit, med typen lagt til sist:
+`posaasen/hytta/energistyring/event/hour_closed`. Da venter de i en kø som
+lagres, og sendes når MQTT er tilkoblet. Et brudd lager ikke hull, og hytta
+merker ikke om mottakeren er borte. Køen holder 2000 hendelser; blir den
+full, faller de eldste ut.
+
+Alle hendelser har samme konvolutt:
+
+```json
+{
+  "id": "3f0c…",
+  "type": "hour_closed",
+  "ts": "2026-12-31T04:00:02+00:00",
+  "instance": "Hytta",
+  "version": "1.14.0",
+  "data": {}
+}
+```
+
+`id` er unik, så den som lagrer kan ta imot samme hendelse to ganger uten
+skade. Tider er alltid UTC.
+
+| Type | Når | `data` |
+|---|---|---|
+| `hour_closed` | Hver hele time | `hour_start`, `local_hour`, `kwh`, `limit_kwh`, `limit_reason`, `tested`, `overshoot_kwh`, `loads_kwh` per planlagt last, `baseload_kw`, `outdoor_c`, `states` |
+| `guard_action` | Vakten kutter eller slipper | `load`, `entities`, `action` (`av`, `senk`, `slipp`), `reason`, `projected_kwh`, `limit_kwh`, `kw` |
+| `load_run` | En planlagt last slår seg av | `load`, `entity`, `started`, `ended`, `minutes`, `kwh`, `metered`, `cause`, `ended_by` |
+| `state_changed` | En fulgt entitet endrer seg | `entity`, `old`, `new` |
+
+`hour_closed` bygger på vaktens egen måling av effekten, ikke på
+målerregisteret, så timen er den forbruket faktisk skjedde i. `kwh` i
+`load_run` er lest av lastens energimåler når den har en (`metered`), ellers
+effekten ganger tiden. `cause` og `ended_by` er `plan`, `vakt`, `manuell`
+eller `annet`.
+
+**Tilstander som følges** er entitetene du velger selv: hyttestatus, antall
+personer, modus per rom. De gir en `state_changed` hver gang de endrer seg,
+og står i `states` i hver avsluttet time.
+
+`sensor.energistyring_status` viser under `events` hvor mange hendelser som
+er laget og hvor mange som venter. En kø som bare vokser betyr at mottakeren
+er borte. Planen sendes ikke som hendelse ennå.
+
 ### Resolveren
 
 `resolver.py` gir **én skriver per klimaentitet**. I stedet for at hvert

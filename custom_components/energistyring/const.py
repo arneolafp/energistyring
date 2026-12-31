@@ -64,6 +64,9 @@ CONF_SETTLE = "settle"
 # Det alt annet enn de planlagte lastene ventes å trekke. Grensen minus dette
 # er effekten planleggeren har å fordele i hvert intervall. 0 = hele grensen.
 CONF_PLAN_RESERVE = "plan_reserve_kw"
+# Hendelsene: hvor de sendes, og hvilke entiteter som følges.
+CONF_EVENT_TOPIC = "event_topic"
+CONF_EVENT_ENTITIES = "event_entities"
 # Spotprisene planleggeren leser. Uten den er det ingen planlegging — og det
 # er en gyldig tilstand: vakten alene er en komplett installasjon.
 CONF_PRICE_ENTITY = "price_entity"
@@ -98,7 +101,8 @@ CONF_WEATHER = "weather_entity"
 SECTION_SOURCES = "sources"
 SECTION_TARIFF = "tariff"
 SECTION_GUARD = "guard"
-SETTINGS_SECTIONS = (SECTION_SOURCES, SECTION_TARIFF, SECTION_GUARD)
+SECTION_EVENTS = "events"
+SETTINGS_SECTIONS = (SECTION_SOURCES, SECTION_TARIFF, SECTION_GUARD, SECTION_EVENTS)
 
 DEFAULT_MARGIN = 0.5
 DEFAULT_INTERVAL = 20

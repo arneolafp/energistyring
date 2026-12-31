@@ -39,6 +39,9 @@ class BaseloadProfile:
         self._last: datetime | None = None
         self._energy = 0.0  # kWh utenom planlagte laster, i timen som løper
         self._covered = 0.0  # sekunder av timen som faktisk er målt
+        # Timen som sist ble avsluttet: (klokketime, kW). None når den ikke
+        # var målt nok til å telle.
+        self.last_closed: tuple[int, float] | None = None
 
     # -- måling ----------------------------------------------------------
 
@@ -60,8 +63,11 @@ class BaseloadProfile:
         self._last = now
 
     def _close(self) -> None:
+        self.last_closed = None
         if self._hour is not None and self._covered >= MIN_COVERAGE * 3600.0:
-            self.record(self._hour[1], self._energy / (self._covered / 3600.0))
+            mean = self._energy / (self._covered / 3600.0)
+            self.record(self._hour[1], mean)
+            self.last_closed = (self._hour[1], mean)
         self._energy = 0.0
         self._covered = 0.0
 

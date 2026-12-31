@@ -163,6 +163,9 @@ class PeakGuard:
         self._ladder_entity: str | None = config.get("ladder_entity")
         self._ladder_signature: str | None = None
         self._last_action: datetime | None = None
+        # Inngrepene siden sist noen hentet dem. Koordinatoren tømmer lista
+        # etter hver runde og gjør dem til hendelser.
+        self.actions: list[dict[str, Any]] = []
 
     @staticmethod
     def _build_stage(cfg: dict[str, Any]) -> ShedStage:
@@ -511,6 +514,7 @@ class PeakGuard:
             stage.name,
             (now - stage.shed_at).total_seconds(),
         )
+        self._note(stage, "slipp", "stått av lenge nok")
         self._restore(stage)
         self._last_action = now
 
@@ -529,6 +533,29 @@ class PeakGuard:
             return False
         return (now - self._last_action).total_seconds() < self.settle_seconds
 
+    def _note(
+        self,
+        stage: ShedStage,
+        action: str,
+        reason: str,
+        projected: float | None = None,
+        limit: float | None = None,
+        kw: float | None = None,
+    ) -> None:
+        """Før et inngrep i boka. Bare de siste holdes om ingen henter dem."""
+        self.actions.append(
+            {
+                "load": stage.name,
+                "entities": list(stage.entities),
+                "action": action,
+                "reason": reason,
+                "projected_kwh": None if projected is None else round(projected, 3),
+                "limit_kwh": None if limit is None else round(limit, 3),
+                "kw": None if kw is None else round(kw, 3),
+            }
+        )
+        del self.actions[:-50]
+
     def _shed_next(self, now: datetime, projected: float, limit: float) -> None:
         """Cut the highest-priority stage that is still running."""
         if self._in_settle(now):
@@ -542,6 +569,14 @@ class PeakGuard:
             if self._shed(stage, now, candidacy):
                 self._last_action = now
                 self.candidates.note_action(stage.name, now)
+                self._note(
+                    stage,
+                    candidacy.cut_action,
+                    "prognosen over grensen",
+                    projected,
+                    limit,
+                    candidacy.available_kw,
+                )
                 log.info(
                     "Energistyring: kuttet %s med «%s» (%.2f kW, prognose %.2f > "
                     "grense %.2f kWh)",
@@ -600,6 +635,14 @@ class PeakGuard:
                 # at hele installasjonen kunne stå kald med 7,5 kW ledig fordi stuas
                 # 3,4 kW ikke fikk plass.
                 continue
+            self._note(
+                stage,
+                "slipp",
+                "plass under grensen",
+                projected,
+                limit,
+                self.restore_cost_kw(stage),
+            )
             self._restore(stage)
             self._last_action = now
             self.candidates.note_action(stage.name, now)
@@ -715,6 +758,7 @@ class PeakGuard:
         for stage in self.stages:
             if stage.shed:
                 log.info("Energistyring: deaktivert, slipper %s", stage.name)
+                self._note(stage, "slipp", "vakten slått av")
                 self._restore(stage)
         self._last_action = None
 

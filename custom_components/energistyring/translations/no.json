@@ -62,6 +62,18 @@
               "smoothing": "Hindrer at et kort strømrykk leses som en trend. 0 slår av glatting.",
               "plan_reserve_kw": "Startverdi, ikke noe å vedlikeholde. Appen lærer selv hva alt annet enn de planlagte lastene trekker, per klokketime, og bruker det når timen er lært. Dette tallet gjelder bare timer den ennå ikke har sett. Grensen minus øvrig forbruk er effekten planlagte laster har å dele på i ett intervall."
             }
+          },
+          "events": {
+            "name": "Hendelser",
+            "description": "Det styringen gjør, som hendelser med fast form: avsluttede timer, vaktens inngrep, lastenes kjøringer og tilstander som endrer seg. De sendes alltid på Home Assistants hendelsesbuss som energistyring_event.",
+            "data": {
+              "event_topic": "MQTT-emne (valgfritt)",
+              "event_entities": "Tilstander som følges (valgfritt)"
+            },
+            "data_description": {
+              "event_topic": "For eksempel posaasen/hytta/energistyring/event. Hendelsestypen legges til sist. Med et emne venter hendelsene i en kø som lagres, og sendes når MQTT er tilkoblet. Står feltet tomt, sendes ingenting over MQTT.",
+              "event_entities": "Entiteter som skal gi en hendelse hver gang de endrer seg, og som tas med i hver avsluttet time: hyttestatus, antall personer, modus per rom."
+            }
           }
         }
       }
@@ -544,6 +556,18 @@
             "data_description": {
               "smoothing": "Hindrer at et kort strømrykk leses som en trend. 0 slår av glatting.",
               "plan_reserve_kw": "Startverdi, ikke noe å vedlikeholde. Appen lærer selv hva alt annet enn de planlagte lastene trekker, per klokketime, og bruker det når timen er lært. Dette tallet gjelder bare timer den ennå ikke har sett. Grensen minus øvrig forbruk er effekten planlagte laster har å dele på i ett intervall."
+            }
+          },
+          "events": {
+            "name": "Hendelser",
+            "description": "Det styringen gjør, som hendelser med fast form: avsluttede timer, vaktens inngrep, lastenes kjøringer og tilstander som endrer seg. De sendes alltid på Home Assistants hendelsesbuss som energistyring_event.",
+            "data": {
+              "event_topic": "MQTT-emne (valgfritt)",
+              "event_entities": "Tilstander som følges (valgfritt)"
+            },
+            "data_description": {
+              "event_topic": "For eksempel posaasen/hytta/energistyring/event. Hendelsestypen legges til sist. Med et emne venter hendelsene i en kø som lagres, og sendes når MQTT er tilkoblet. Står feltet tomt, sendes ingenting over MQTT.",
+              "event_entities": "Entiteter som skal gi en hendelse hver gang de endrer seg, og som tas med i hver avsluttet time: hyttestatus, antall personer, modus per rom."
             }
           }
         }

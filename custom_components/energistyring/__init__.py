@@ -145,6 +145,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: EnergistyringConfigEntry
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
+    await coordinator.async_load_events()
+
     # Started after the platforms, so the entities exist and have told the
     # guard their ids before the first tick runs.
     coordinator.async_start()

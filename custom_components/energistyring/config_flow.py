@@ -51,6 +51,8 @@ from .const import (
     CONF_WEATHER,
     CONF_MIN_SHED,
     CONF_PLAN_RESERVE,
+    CONF_EVENT_ENTITIES,
+    CONF_EVENT_TOPIC,
     CONF_POWER_SOURCE,
     CONF_RESTORE_MARGIN,
     CONF_SETTLE,
@@ -75,6 +77,7 @@ from .const import (
     DEFAULT_PRIORITY,
     DEFAULT_REDUCE_DEGREES,
     DOMAIN,
+    SECTION_EVENTS,
     SECTION_GUARD,
     SECTION_SOURCES,
     SECTION_TARIFF,
@@ -419,6 +422,21 @@ def _settings_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
         }
     )
 
+    # Hendelsene. Begge valgfrie: uten emne går de bare på Home Assistants
+    # hendelsesbuss, og uten entiteter følges ingen tilstander.
+    events = vol.Schema(
+        {
+            vol.Optional(
+                CONF_EVENT_TOPIC, description=_prefill(CONF_EVENT_TOPIC, d)
+            ): selector.TextSelector(),
+            vol.Optional(
+                CONF_EVENT_ENTITIES, description=_prefill(CONF_EVENT_ENTITIES, d)
+            ): selector.EntitySelector(
+                selector.EntitySelectorConfig(multiple=True)
+            ),
+        }
+    )
+
     # Kildene står åpne: der ligger det eneste påkrevde valget. De to andre
     # har brukbare standardverdier og kan stå sammenlagt.
     return vol.Schema(
@@ -426,6 +444,7 @@ def _settings_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
             vol.Required(SECTION_SOURCES): section(sources, {"collapsed": False}),
             vol.Required(SECTION_TARIFF): section(tariff, {"collapsed": True}),
             vol.Required(SECTION_GUARD): section(guard, {"collapsed": True}),
+            vol.Required(SECTION_EVENTS): section(events, {"collapsed": True}),
         }
     )
 

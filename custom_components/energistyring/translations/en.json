@@ -62,6 +62,18 @@
               "smoothing": "Stops a brief spike reading as a trend. 0 disables smoothing.",
               "plan_reserve_kw": "A starting value, not something to maintain. The app learns what everything except the planned loads draws, per hour of the day, and uses that once the hour is learned. This number only applies to hours it has not seen yet. The limit minus other consumption is the power planned loads share in one interval."
             }
+          },
+          "events": {
+            "name": "Events",
+            "description": "What the controller does, as events with a fixed shape: closed hours, guard actions, load runs and state changes. They are always fired on Home Assistant's event bus as energistyring_event.",
+            "data": {
+              "event_topic": "MQTT topic (optional)",
+              "event_entities": "States to follow (optional)"
+            },
+            "data_description": {
+              "event_topic": "For example home/cabin/energistyring/event. The event type is appended. With a topic, events wait in a stored queue and are sent when MQTT is connected. Left empty, nothing is sent over MQTT.",
+              "event_entities": "Entities that produce an event each time they change, and that are included in every closed hour: occupancy status, number of people, mode per room."
+            }
           }
         }
       }
@@ -544,6 +556,18 @@
             "data_description": {
               "smoothing": "Stops a brief spike reading as a trend. 0 disables smoothing.",
               "plan_reserve_kw": "A starting value, not something to maintain. The app learns what everything except the planned loads draws, per hour of the day, and uses that once the hour is learned. This number only applies to hours it has not seen yet. The limit minus other consumption is the power planned loads share in one interval."
+            }
+          },
+          "events": {
+            "name": "Events",
+            "description": "What the controller does, as events with a fixed shape: closed hours, guard actions, load runs and state changes. They are always fired on Home Assistant's event bus as energistyring_event.",
+            "data": {
+              "event_topic": "MQTT topic (optional)",
+              "event_entities": "States to follow (optional)"
+            },
+            "data_description": {
+              "event_topic": "For example home/cabin/energistyring/event. The event type is appended. With a topic, events wait in a stored queue and are sent when MQTT is connected. Left empty, nothing is sent over MQTT.",
+              "event_entities": "Entities that produce an event each time they change, and that are included in every closed hour: occupancy status, number of people, mode per room."
             }
           }
         }
