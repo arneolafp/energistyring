@@ -215,6 +215,12 @@ class EnergistyringCoordinator:
         self._event_store: Store = Store(
             hass, 1, f"{DOMAIN}.{entry.entry_id}.events"
         )
+        # Regnskapet til de planlagte lastene: levert energi og kjøring for
+        # hånd. Lagres så det overlever omstart og endring i innstillingene.
+        self._load_store: Store = Store(
+            hass, 1, f"{DOMAIN}.{entry.entry_id}.loads"
+        )
+        self._load_saved: dict[str, tuple] = {}
         self._hour_book = HourBook()
         self._runs = RunTracker()
         self._publishing = False
@@ -384,6 +390,51 @@ class EnergistyringCoordinator:
         self.plan_budget_kw = self._plan_budget(now)
         for load in self.scheduled_loads:
             load.submit(now, self.load_resolver)
+        self._save_loads(now)
+
+    def _load_state(self, now: datetime) -> dict[str, Any]:
+        return {
+            load.switch_entity: load.as_dict(now) for load in self.scheduled_loads
+        }
+
+    def _save_loads(self, now: datetime) -> None:
+        """Lagre når noe har endret seg nok til å bety noe.
+
+        Ikke ved hvert tikk: det ville vært en skriving til lagringskortet
+        hvert tjuende sekund, for tall som står stille det meste av døgnet.
+        """
+        current = {
+            load.switch_entity: (
+                round(load.delivered_kwh, 1),
+                load._delivered_for,
+                load.manual_until,
+            )
+            for load in self.scheduled_loads
+        }
+        if current == self._load_saved:
+            return
+        self._load_saved = current
+        self._load_store.async_delay_save(
+            lambda: self._load_state(dt_util.now()), 30
+        )
+
+    async def async_load_loads(self) -> None:
+        """Hent regnskapet fra forrige kjøring."""
+        try:
+            stored = await self._load_store.async_load()
+        except Exception:  # noqa: BLE001
+            _LOGGER.exception("Energistyring: kunne ikke lese lastregnskapet")
+            return
+        if not isinstance(stored, dict):
+            return
+        now = dt_util.now()
+        for load in self.scheduled_loads:
+            load.restore(stored.get(load.switch_entity), now)
+
+    async def async_save_loads(self) -> None:
+        """Lagre med en gang. Kalles når integrasjonen lastes ut."""
+        if self.scheduled_loads:
+            await self._load_store.async_save(self._load_state(dt_util.now()))
 
     def reserve_at(self, when: datetime) -> float:
         """Det alt annet enn de planlagte lastene ventes å trekke da.

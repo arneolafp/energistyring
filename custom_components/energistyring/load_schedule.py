@@ -109,6 +109,10 @@ METER_STEP_KWH = 0.1
 # planen. Lenge nok til å varme en bereder, kort nok til at en glemt bryter
 # ikke tar styringen fra planen for godt.
 MANUAL_RUN_HOURS = 3.0
+UKEDAGER = ("man", "tir", "ons", "tor", "fre", "lør", "søn")
+# Lengste nedetid som regnes som gangtid når regnskapet hentes fram igjen
+# og bryteren sto på da det ble lagret.
+MAX_RESTORE_GAP_SECONDS = 6 * 3600.0
 
 
 class ScheduledLoad:
@@ -653,6 +657,62 @@ class ScheduledLoad:
             reason=self._reason(now, desired),
         )
 
+    # -- over en omstart ---------------------------------------------------
+
+    def as_dict(self, now: datetime) -> dict[str, Any]:
+        """Det som må overleve en omstart eller en endring i innstillingene.
+
+        Uten dette begynner regnskapet på null hver gang: det som alt er
+        levert blir planlagt en gang til, og en last eieren har slått på for
+        hånd blir slått av fordi ingen husker hvorfor den står på.
+        """
+        return {
+            "delivered_kwh": round(self.delivered_kwh, 3),
+            "delivered_for": (
+                self._delivered_for.isoformat() if self._delivered_for else None
+            ),
+            "meter_base": self._meter_base,
+            "meter_last": self._meter_last,
+            "manual_until": (
+                self.manual_until.isoformat() if self.manual_until else None
+            ),
+            "on": self._app.get_state(self.switch_entity) == "on",
+            "at": now.isoformat(),
+        }
+
+    def restore(self, data: Any, now: datetime) -> None:
+        """Ta opp igjen det `as_dict` lagret. Uleselige data hoppes over."""
+        if not isinstance(data, dict):
+            return
+        try:
+            delivered = float(data.get("delivered_kwh") or 0.0)
+            period = data.get("delivered_for")
+            self._delivered_for = datetime.fromisoformat(period) if period else None
+            self.delivered_kwh = max(delivered, 0.0)
+            base, last = data.get("meter_base"), data.get("meter_last")
+            self._meter_base = float(base) if base is not None else None
+            self._meter_last = float(last) if last is not None else None
+            manual = data.get("manual_until")
+            until = datetime.fromisoformat(manual) if manual else None
+            self.manual_until = until if until and until > now else None
+            saved = data.get("at")
+            gap = (
+                (now - datetime.fromisoformat(saved)).total_seconds()
+                if saved
+                else 0.0
+            )
+        except (TypeError, ValueError):
+            self.delivered_kwh = 0.0
+            self._delivered_for = None
+            self._meter_base = self._meter_last = None
+            self.manual_until = None
+            return
+        # Sto lasten på da det ble lagret, kan den ha trukket strøm mens vi
+        # var nede. Den tiden må regnes som gangtid, ellers ser måleren ut
+        # til å ha hoppet og økningen blir forkastet.
+        if data.get("on") and 0 < gap <= MAX_RESTORE_GAP_SECONDS:
+            self._meter_on_seconds = gap
+
     def _manual_run(self, now: datetime, planned: bool) -> bool:
         """Om eieren har slått lasten på for hånd, og den skal få stå.
 
@@ -723,6 +783,12 @@ class ScheduledLoad:
             start, slutt, priser = slot.start, slot.end, [slot.price]
 
         vinduer.append(_vindu(start, slutt, priser))
+        # Går planen over flere døgn, er «22:15–00:00» to ganger ikke til
+        # å skille fra hverandre. Da får hvert vindu ukedagen foran.
+        dager = [datetime.fromisoformat(v["start"]) for v in vinduer]
+        if len({d.date() for d in dager}) > 1:
+            for vindu, dag in zip(vinduer, dager):
+                vindu["label"] = f"{UKEDAGER[dag.weekday()]} {vindu['label']}"
         return vinduer
 
 

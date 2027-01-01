@@ -146,6 +146,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: EnergistyringConfigEntry
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
     await coordinator.async_load_events()
+    await coordinator.async_load_loads()
 
     # Started after the platforms, so the entities exist and have told the
     # guard their ids before the first tick runs.
@@ -222,6 +223,13 @@ def _async_register_services(hass: HomeAssistant) -> None:
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: EnergistyringConfigEntry) -> bool:
+    # Regnskapet lagres før utlastingen: en endring i innstillingene laster
+    # integrasjonen på nytt, og uten dette glemte den både hva som var
+    # levert og at en last var slått på for hånd.
+    try:
+        await entry.runtime_data.async_save_loads()
+    except Exception:  # noqa: BLE001
+        _LOGGER.exception("Energistyring: kunne ikke lagre lastregnskapet")
     return await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
 
 

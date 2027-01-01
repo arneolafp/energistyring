@@ -485,6 +485,12 @@ et forbud mot varmt vann. Vakten kan fortsatt kutte lasten for å berge timen.
 Energien som leveres bokføres som all annen, så planen for natta krymper
 tilsvarende.
 
+#### Over en omstart
+
+Levert energi og en kjøring for hånd lagres, og tas opp igjen etter en omstart
+eller en endring i innstillingene. Sto lasten på mens Home Assistant var nede,
+regnes det måleren har talt i mellomtiden med.
+
 #### Måleren kan ta feil
 
 En økning i energimåleren godtas bare når lasten kan ha trukket den: effekten

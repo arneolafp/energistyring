@@ -1329,6 +1329,105 @@ class TestLevertEnergi:
         assert on_seen
         assert load.manual_until is None
 
+    def test_vinduer_over_flere_doegn_faar_ukedag(self):
+        from energistyring_load_schedule import PriceSlot as Slot
+
+        load = self._load(self._states())
+        a = datetime(2026, 3, 21, 22, 0, tzinfo=TZ)
+        b = datetime(2026, 3, 22, 22, 0, tzinfo=TZ)
+        load.schedule = [
+            Slot(price=1.0, start=a, end=a + timedelta(hours=1)),
+            Slot(price=1.0, start=b, end=b + timedelta(hours=1)),
+        ]
+        assert [v["label"] for v in load.windows()] == [
+            "lør 22:00–23:00", "søn 22:00–23:00",
+        ]
+
+    # -- over en omstart -------------------------------------------------
+
+    def test_levert_overlever_omstart(self):
+        states = self._states(**{"switch.vvb": "on"})
+        load = self._load(states)
+        load.update_schedule(self.START)
+        states["sensor.vvb_kwh"] = "1001.5"
+        t = self.START + timedelta(hours=1)
+        load.update_schedule(t)
+        saved = load.as_dict(t)
+
+        fresh = self._load(states)
+        fresh.restore(saved, t + timedelta(seconds=40))
+        fresh.update_schedule(t + timedelta(seconds=60))
+        assert fresh.delivered_kwh == 1.5
+        assert fresh.energy_needed == 2.5
+
+    def test_forbruk_under_nedetiden_regnes_med(self):
+        """Berederen gikk i ti minutter mens Home Assistant startet på nytt."""
+        states = self._states(**{"switch.vvb": "on"})
+        load = self._load(states)
+        load.update_schedule(self.START)
+        states["sensor.vvb_kwh"] = "1001.0"
+        t = self.START + timedelta(minutes=30)
+        load.update_schedule(t)
+        saved = load.as_dict(t)
+
+        states["sensor.vvb_kwh"] = "1001.3"
+        back = t + timedelta(minutes=10)
+        fresh = self._load(states)
+        fresh.restore(saved, back)
+        fresh.update_schedule(back)
+        assert abs(fresh.delivered_kwh - 1.3) < 1e-9
+
+    def test_ny_frist_etter_omstart_begynner_paa_null(self):
+        states = self._states(**{"switch.vvb": "on"})
+        load = self._load(states)
+        load.update_schedule(self.START)
+        states["sensor.vvb_kwh"] = "1001.5"
+        t = self.START + timedelta(hours=1)
+        load.update_schedule(t)
+        saved = load.as_dict(t)
+
+        fresh = self._load(states)
+        later = self.START + timedelta(hours=7)
+        fresh.restore(saved, later)
+        fresh.update_schedule(later)
+        assert fresh.delivered_kwh == 0.0
+
+    def test_kjoering_for_haand_overlever_omstart(self):
+        """1.1.2027: en endring i innstillingene lastet integrasjonen på
+        nytt, og berederen eieren hadde slått på ble slått av."""
+        states = self._states()
+        load = self._load(states)
+        self._wish(load, self.EVENING)
+        states["switch.vvb"] = "on"
+        t = self.EVENING + timedelta(seconds=20)
+        self._wish(load, t)
+        saved = load.as_dict(t)
+
+        fresh = self._load(states)
+        fresh.restore(saved, t + timedelta(seconds=30))
+        assert self._wish(fresh, t + timedelta(seconds=40)) is True
+        assert self._wish(fresh, t + timedelta(hours=3, minutes=1)) is False
+
+    def test_utgaatt_kjoering_for_haand_tas_ikke_opp(self):
+        states = self._states()
+        load = self._load(states)
+        self._wish(load, self.EVENING)
+        states["switch.vvb"] = "on"
+        t = self.EVENING + timedelta(seconds=20)
+        self._wish(load, t)
+        saved = load.as_dict(t)
+
+        fresh = self._load(states)
+        fresh.restore(saved, t + timedelta(hours=4))
+        assert fresh.manual_until is None
+
+    def test_uleselig_lagring_hoppes_over(self):
+        load = self._load(self._states())
+        load.restore({"delivered_kwh": "tull", "delivered_for": 7}, self.START)
+        load.restore("ikke en dict", self.START)
+        assert load.delivered_kwh == 0.0
+        assert load.manual_until is None
+
     def test_sprang_mens_lasten_gaar_er_heller_ikke_levert(self):
         """To kilowatt i tjue sekunder er ikke fem kilowattimer."""
         states = self._states(**{"switch.vvb": "on"})
