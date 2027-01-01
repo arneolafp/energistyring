@@ -37,6 +37,7 @@ from .const import (
     CONF_TARIFF_DAY_END,
     CONF_TARIFF_DAY_START,
     CONF_TARIFF_NIGHT,
+    CONF_TARIFF_STEPS,
     CONF_ENTITY,
     CONF_GRID_METERING_POINT,
     CONF_GRID_PROVIDER,
@@ -82,6 +83,7 @@ from .metering import (
     OvershootLearner,
     PowerSmoother,
     floor_from_counted_days,
+    parse_capacity_steps,
     headroom_for_today,
     resolve_ceiling,
     resolve_limit,
@@ -141,6 +143,10 @@ class EnergistyringCoordinator:
         self.energy = HourlyEnergy()
         # Det nettleias effektledd faktisk prises ut fra.
         self.tariff_peaks = MonthlyPeaks()
+        # Fastleddets trinn, slik at det kan regnes på hva et trinn koster.
+        self.capacity_steps = parse_capacity_steps(
+            entry.options.get(CONF_TARIFF_STEPS)
+        )
         # Energisensorene grunnlaget hentes fra, og hva siste henting ga.
         # Det siste publiseres, så en kilde som har sluttet å levere synes.
         self.import_sources = import_sources(options)

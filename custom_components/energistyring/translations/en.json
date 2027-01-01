@@ -38,13 +38,15 @@
               "tariff_day_rate": "Grid tariff, day (per kWh)",
               "tariff_night_rate": "Grid tariff, night and weekend (per kWh)",
               "tariff_day_start": "Day rate from (hour)",
-              "tariff_day_end": "Day rate until (hour)"
+              "tariff_day_end": "Day rate until (hour)",
+              "tariff_capacity_steps": "Capacity charge per step (upper limit in kWh/h: price per month)"
             },
             "data_description": {
               "tariff_day_rate": "Both rates zero means the plan ranks on spot price alone.",
               "tariff_night_rate": "The night rate, which also applies all of Saturday and Sunday.",
               "tariff_day_start": "6 means the day rate applies from 06:00.",
-              "tariff_day_end": "22 means the day rate applies until 22:00."
+              "tariff_day_end": "22 means the day rate applies until 22:00.",
+              "tariff_capacity_steps": "One pair per step, separated by commas, for example \"2:175, 5:290, 10:480, 15:670, 20:865\". Used to show what the step costs, not for control."
             }
           },
           "guard": {
@@ -533,13 +535,15 @@
               "tariff_day_rate": "Grid tariff, day (per kWh)",
               "tariff_night_rate": "Grid tariff, night and weekend (per kWh)",
               "tariff_day_start": "Day rate from (hour)",
-              "tariff_day_end": "Day rate until (hour)"
+              "tariff_day_end": "Day rate until (hour)",
+              "tariff_capacity_steps": "Capacity charge per step (upper limit in kWh/h: price per month)"
             },
             "data_description": {
               "tariff_day_rate": "Both rates zero means the plan ranks on spot price alone.",
               "tariff_night_rate": "The night rate, which also applies all of Saturday and Sunday.",
               "tariff_day_start": "6 means the day rate applies from 06:00.",
-              "tariff_day_end": "22 means the day rate applies until 22:00."
+              "tariff_day_end": "22 means the day rate applies until 22:00.",
+              "tariff_capacity_steps": "One pair per step, separated by commas, for example \"2:175, 5:290, 10:480, 15:670, 20:865\". Used to show what the step costs, not for control."
             }
           },
           "guard": {

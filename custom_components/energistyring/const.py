@@ -78,6 +78,8 @@ CONF_TARIFF_DAY = "tariff_day_rate"
 CONF_TARIFF_NIGHT = "tariff_night_rate"
 CONF_TARIFF_DAY_START = "tariff_day_start"
 CONF_TARIFF_DAY_END = "tariff_day_end"
+# Fastleddet: «øvre grense i kWh/h: kroner per måned», ett par per trinn.
+CONF_TARIFF_STEPS = "tariff_capacity_steps"
 
 # --- datagrunnlag ------------------------------------------------------
 # Energisensorene med timesstatistikk som effektleddgrunnlaget hentes fra.

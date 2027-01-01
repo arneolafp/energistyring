@@ -40,6 +40,7 @@ from .const import (
     CONF_TARIFF_DAY_END,
     CONF_TARIFF_DAY_START,
     CONF_TARIFF_NIGHT,
+    CONF_TARIFF_STEPS,
     CONF_ENABLED,
     CONF_GRID_ENERGY,
     CONF_GRID_METERING_POINT,
@@ -395,6 +396,9 @@ def _settings_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
             vol.Optional(
                 CONF_TARIFF_DAY_END, default=d.get(CONF_TARIFF_DAY_END, 22)
             ): _box(1, 24, 1),
+            vol.Optional(
+                CONF_TARIFF_STEPS, description=_prefill(CONF_TARIFF_STEPS, d)
+            ): selector.TextSelector(),
         }
     )
 

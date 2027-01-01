@@ -98,6 +98,17 @@ DELIVERED_TOLERANCE_HOURS = 0.03
 # lasten går, regnes effekten ganger tiden siden siste melding med — men
 # aldri lenger enn dette, så en måler som har stilnet ikke dikter opp energi.
 MAX_METER_LAG_SECONDS = 300.0
+# Et sprang i måleren godtas bare når lasten kan ha trukket det: effekten
+# ganger tiden bryteren har stått på siden forrige avlesning, med slakk for
+# en last som trekker mer enn oppgitt, og et lite fast tillegg for tikket der
+# bryteren slo inn. Z-Wave-målere melder av og til en gal verdi — et sprang
+# på 22 kWh i to minutter er sett — og et slikt sprang er ikke levert energi.
+METER_STEP_SLACK = 1.5
+METER_STEP_KWH = 0.1
+# Så lenge får en last stå når eieren har slått den på for hånd utenfor
+# planen. Lenge nok til å varme en bereder, kort nok til at en glemt bryter
+# ikke tar styringen fra planen for godt.
+MANUAL_RUN_HOURS = 3.0
 
 
 class ScheduledLoad:
@@ -153,7 +164,15 @@ class ScheduledLoad:
         # Om det siste regnskapet kom fra måleren eller ble regnet av tiden.
         self.metered: bool = False
         self._meter_base: float | None = None
+        # Forrige avlesning, og tiden bryteren har stått på siden den.
+        self._meter_last: float | None = None
+        self._meter_on_seconds: float = 0.0
         self._delivered_for: datetime | None = None
+        # Eieren har slått lasten på for hånd, og den får stå til dette.
+        self.manual_until: datetime | None = None
+        # Forrige tikk sto bryteren av, og planen ville ha den av. Bare da
+        # er en bryter som står på nå slått på av noen andre enn oss.
+        self._was_off: bool = False
         self._last_tick: datetime | None = None
 
     # -- det som leses ---------------------------------------------------
@@ -295,14 +314,34 @@ class ScheduledLoad:
             self._delivered_for = deadline
             self.delivered_kwh = 0.0
             self._meter_base = None
+            self._meter_last = None
+            self._meter_on_seconds = 0.0
         last, self._last_tick = self._last_tick, now
+        elapsed = (now - last).total_seconds() if last is not None else 0.0
+        on = self._app.get_state(self.switch_entity) == "on"
+        if on and elapsed > 0:
+            self._meter_on_seconds += elapsed
 
         reading = self._read_meter()
         if reading is not None:
-            if self._meter_base is None or reading < self._meter_base:
-                # Første avlesning i perioden, eller en måler som er
-                # nullstilt. Det som alt er bokført beholdes.
+            if self._meter_base is None or self._meter_last is None:
+                # Første avlesning i perioden. Det som alt er bokført
+                # beholdes.
                 self._meter_base = reading - self.delivered_kwh
+            else:
+                step = reading - self._meter_last
+                possible = (
+                    self._rate * self._meter_on_seconds / 3600.0
+                    * METER_STEP_SLACK + METER_STEP_KWH
+                )
+                if step < 0 or step > possible:
+                    # Nullstilt måler, en gal verdi, eller veien tilbake
+                    # fra en gal verdi. Spranget er ikke levert energi, så
+                    # grunnlaget flyttes med det og regnskapet står urørt.
+                    self._meter_base += step
+            if reading != self._meter_last:
+                self._meter_last = reading
+                self._meter_on_seconds = 0.0
             # Aldri nedover: var måleren borte en stund, kan tiden ha
             # bokført litt mer enn måleren siden viser.
             self.delivered_kwh = max(
@@ -313,12 +352,9 @@ class ScheduledLoad:
             return
 
         self.metered = False
-        if last is None:
-            return
-        elapsed = (now - last).total_seconds()
         if not 0 < elapsed <= MAX_TICK_SECONDS:
             return
-        if self._app.get_state(self.switch_entity) == "on":
+        if on:
             self.delivered_kwh += self._rate * elapsed / 3600.0
 
     @property
@@ -593,16 +629,59 @@ class ScheduledLoad:
         fritt, og en planlegger som fortsatt melder «av» ville stått i veien.
         """
         if not self.is_enabled():
+            self.manual_until = None
+            self._was_off = False
             resolver.release(LAYER, self.switch_entity)
             return
 
         desired = self.should_be_on(now)
+        if self._manual_run(now, desired):
+            resolver.request(
+                LAYER,
+                self.switch_entity,
+                True,
+                reason=(
+                    f"{self.name}: slått på for hånd, står til "
+                    f"{self.manual_until:%H:%M}"
+                ),
+            )
+            return
         resolver.request(
             LAYER,
             self.switch_entity,
             desired,
             reason=self._reason(now, desired),
         )
+
+    def _manual_run(self, now: datetime, planned: bool) -> bool:
+        """Om eieren har slått lasten på for hånd, og den skal få stå.
+
+        Utenfor planen melder planleggeren «av» ved hvert tikk, og uten
+        dette ville en bryter slått på for hånd blitt slått av igjen før
+        vannet var lunkent. Planen er et forslag til når det er billigst,
+        ikke et forbud mot varmt vann.
+
+        Kjøringen varer til eieren slår av igjen, eller i `MANUAL_RUN_HOURS`.
+        Vakten kan fortsatt nekte lasten for å berge timen; da står bryteren
+        av, og kjøringen er over. Energien som leveres bokføres som all
+        annen, så planen for natta krymper tilsvarende.
+        """
+        state = self._app.get_state(self.switch_entity)
+        on = state == "on"
+        if self.manual_until is not None:
+            if not on or now >= self.manual_until:
+                self.manual_until = None
+        elif on and self._was_off and not planned:
+            self.manual_until = now + timedelta(hours=MANUAL_RUN_HOURS)
+            log.info(
+                "Energistyring: %s slått på for hånd, står til %s",
+                self.name,
+                self.manual_until.strftime("%H:%M"),
+            )
+        self._was_off = (
+            state == "off" and not planned and self.manual_until is None
+        )
+        return self.manual_until is not None
 
     def _reason(self, now: datetime, desired: bool) -> str:
         if desired:
@@ -665,6 +744,10 @@ class ScheduledLoad:
             "energy_needed_kwh": round(self.energy_needed, 2),
             "delivered_kwh": round(self.delivered_kwh, 2),
             "metered": self.metered,
+            # Satt når eieren har slått lasten på for hånd utenfor planen.
+            "manual_until": (
+                self.manual_until.isoformat() if self.manual_until else None
+            ),
             "power_kw": self.power_kw,
             # Intervaller tatt selv om effektbudsjettet var fullt, fordi
             # fristen ellers ikke ville holdt.

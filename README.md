@@ -162,6 +162,20 @@ den første timen etterpå alt forbruket fra nedetiden — flere døgn bokført 
 ikke inn fra egen måler; døgnet får sin høyeste troverdige time i stedet.
 Uten nettselskapet som kilde blir slike døgn stående for lave, ikke for høye.
 
+### Fastleddets trinn
+
+Under «Nettleie» kan prisen på hvert trinn legges inn som par av øvre grense
+i kWh/h og kroner per måned:
+
+```
+2:175, 5:290, 10:480, 15:670, 20:865
+```
+
+`sensor.energistyring_effektledd` viser da under `capacity` hvilket trinn
+månedens snitt ligger på, hva det koster, hvor mye som er igjen til grensa, og
+hva neste trinn koster ekstra. Tallene brukes ikke i styringen. De er der for
+å kunne regne på om et høyere trinn lønner seg mot bedre bruk av billige timer.
+
 ### Nettselskapets tall som kilde
 
 HAN-porten mister av og til en avlesning. Det spiller liten rolle for
@@ -462,6 +476,20 @@ per last hva planen ville, hva svaret ble, og hvorfor:
 De to første er ikke det samme, og det er grunnen til at sensoren finnes. Ser
 du bare at lasten står av, ser det ut som planleggeren ikke virker — mens den
 i virkeligheten ble overstyrt av vakten, som gjorde jobben sin.
+
+#### Slått på for hånd
+
+Slår du en planlagt last på selv utenfor planen, får den stå i tre timer eller
+til du slår den av igjen. Planen er et forslag til når det er billigst, ikke
+et forbud mot varmt vann. Vakten kan fortsatt kutte lasten for å berge timen.
+Energien som leveres bokføres som all annen, så planen for natta krymper
+tilsvarende.
+
+#### Måleren kan ta feil
+
+En økning i energimåleren godtas bare når lasten kan ha trukket den: effekten
+ganger tiden bryteren har stått på siden forrige avlesning, med 50 % slakk.
+Et større sprang regnes ikke som levert energi.
 
 ### Hendelser
 

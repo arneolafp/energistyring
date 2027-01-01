@@ -35,6 +35,7 @@ from .const import (
     DOMAIN,
 )
 from .load_types import LOAD_SUBENTRY_TYPES
+from .metering import capacity_position
 
 
 async def async_setup_entry(
@@ -582,6 +583,15 @@ class TariffPeakSensor(EnergistyringEntity, SensorEntity, RestoreEntity):
                 day for day, peak in peaks.top_days() if peak.suspect
             ],
             "day_count": peaks.days_counted,
+            # Trinnet snittet ligger på nå, og prisen på det neste. Tomt
+            # til fastleddets trinn er lagt inn under Nettleie.
+            "capacity": capacity_position(
+                self.coordinator.capacity_steps, peaks.average()
+            ),
+            "capacity_steps": [
+                {"upper_kwh": upper, "kr_month": cost}
+                for upper, cost in self.coordinator.capacity_steps
+            ],
             "day": peaks.as_dict(),
             # Hva kildene under Datagrunnlag leverte sist. Tom liste betyr
             # at ingen er satt opp, eller at første henting ikke har gått.

@@ -1176,11 +1176,11 @@ class TestLevertEnergi:
         assert load.hours_needed == 2.0
 
     def test_levert_foelger_maaleren(self):
-        states = self._states()
+        states = self._states(**{"switch.vvb": "on"})
         load = self._load(states)
         load.update_schedule(self.START)
         states["sensor.vvb_kwh"] = "1001.5"
-        load.update_schedule(self.START + timedelta(seconds=20))
+        load.update_schedule(self.START + timedelta(hours=1))
         assert load.delivered_kwh == 1.5
         assert load.metered
         assert load.energy_needed == 2.5
@@ -1218,24 +1218,132 @@ class TestLevertEnergi:
         assert load.delivered_kwh == 0.0
 
     def test_nullstilt_maaler_beholder_det_som_er_bokfoert(self):
-        states = self._states()
+        states = self._states(**{"switch.vvb": "on"})
         load = self._load(states)
         load.update_schedule(self.START)
         states["sensor.vvb_kwh"] = "1001.0"
-        load.update_schedule(self.START + timedelta(seconds=20))
+        load.update_schedule(self.START + timedelta(minutes=30))
         states["sensor.vvb_kwh"] = "0.2"
-        load.update_schedule(self.START + timedelta(seconds=40))
+        load.update_schedule(self.START + timedelta(minutes=30, seconds=20))
         assert load.delivered_kwh == 1.0
         states["sensor.vvb_kwh"] = "0.7"
-        load.update_schedule(self.START + timedelta(seconds=60))
+        load.update_schedule(self.START + timedelta(minutes=45))
         assert abs(load.delivered_kwh - 1.5) < 1e-9
 
+    def test_gal_maalerverdi_er_ikke_levert(self):
+        """31.12 kl. 19:56: måleren meldte 22,5 kWh for mye i to minutter
+        mens berederen sto av. Det ble bokført som levert, behovet ble null
+        og berederen gikk ikke den natta."""
+        states = self._states()
+        load = self._load(states)
+        t = self.START
+        load.update_schedule(t)
+        planned = load.hours_needed
+        states["sensor.vvb_kwh"] = "1022.5"
+        t += timedelta(seconds=20)
+        load.update_schedule(t)
+        assert load.delivered_kwh == 0.0
+        assert load.hours_needed == planned
+        states["sensor.vvb_kwh"] = "1000.0"
+        t += timedelta(seconds=120)
+        load.update_schedule(t)
+        assert load.delivered_kwh == 0.0
+        assert load.hours_needed == planned
+
+    def test_ekte_forbruk_etter_gal_verdi_bokfoeres(self):
+        """Regnskapet er like riktig etterpå."""
+        states = self._states()
+        load = self._load(states)
+        t = self.START
+        load.update_schedule(t)
+        states["sensor.vvb_kwh"] = "1022.5"
+        t += timedelta(seconds=20)
+        load.update_schedule(t)
+        states["sensor.vvb_kwh"] = "1000.0"
+        t += timedelta(seconds=120)
+        load.update_schedule(t)
+        states["switch.vvb"] = "on"
+        load.update_schedule(t + timedelta(seconds=20))
+        states["sensor.vvb_kwh"] = "1001.0"
+        load.update_schedule(t + timedelta(minutes=30))
+        assert abs(load.delivered_kwh - 1.0) < 1e-9
+
+    # -- slått på for hånd ------------------------------------------------
+
+    def _wish(self, load, now):
+        resolver = MagicMock()
+        load.update_schedule(now)
+        load.submit(now, resolver)
+        return resolver.request.call_args.args[2]
+
+    # Kl. 17: de billigste timene som er igjen ligger sist på kvelden.
+    EVENING = datetime(2026, 3, 21, 17, 0, tzinfo=TZ)
+
+    def test_slaatt_paa_for_haand_faar_staa(self):
+        """1.1.2027: berederen hadde ikke gått, og bryteren eieren slo på
+        ble slått av igjen ved neste tikk."""
+        states = self._states()
+        load = self._load(states)
+        assert self._wish(load, self.EVENING) is False
+        states["switch.vvb"] = "on"
+        assert self._wish(load, self.EVENING + timedelta(seconds=20)) is True
+        assert self._wish(load, self.EVENING + timedelta(hours=2)) is True
+        assert load.get_status()["manual_until"] is not None
+
+    def test_kjoeringen_for_haand_tar_slutt(self):
+        states = self._states()
+        load = self._load(states)
+        self._wish(load, self.EVENING)
+        states["switch.vvb"] = "on"
+        self._wish(load, self.EVENING + timedelta(seconds=20))
+        assert self._wish(load, self.EVENING + timedelta(hours=3, minutes=1)) is False
+        assert load.manual_until is None
+
+    def test_slaatt_av_for_haand_avslutter(self):
+        states = self._states()
+        load = self._load(states)
+        self._wish(load, self.EVENING)
+        states["switch.vvb"] = "on"
+        self._wish(load, self.EVENING + timedelta(seconds=20))
+        states["switch.vvb"] = "off"
+        assert self._wish(load, self.EVENING + timedelta(minutes=10)) is False
+        assert load.manual_until is None
+
+    def test_vaar_egen_paaslaaing_er_ikke_for_haand(self):
+        """Bryteren står på etter et planlagt intervall til skrivingen har
+        nådd den. Det er ikke eieren som har slått på."""
+        states = self._states()
+        load = self._load(states)
+        t = self.START
+        on_seen = False
+        while t < self.START + timedelta(hours=7):
+            wish = self._wish(load, t)
+            on_seen = on_seen or wish
+            # Bryteren henger ett tikk etter ønsket.
+            t += timedelta(seconds=20)
+            load.update_schedule(t)
+            resolver = MagicMock()
+            load.submit(t, resolver)
+            states["switch.vvb"] = "on" if wish else "off"
+            t += timedelta(seconds=20)
+        assert on_seen
+        assert load.manual_until is None
+
+    def test_sprang_mens_lasten_gaar_er_heller_ikke_levert(self):
+        """To kilowatt i tjue sekunder er ikke fem kilowattimer."""
+        states = self._states(**{"switch.vvb": "on"})
+        load = self._load(states)
+        load.update_schedule(self.START)
+        states["sensor.vvb_kwh"] = "1005.0"
+        load.update_schedule(self.START + timedelta(seconds=20))
+        assert load.delivered_kwh == 0.0
+
     def test_maaler_i_wh(self):
-        states = self._states(**{"sensor.vvb_kwh": "1000000"})
+        states = self._states(**{"sensor.vvb_kwh": "1000000", "switch.vvb": "on"})
         load = self._load(states, units={"sensor.vvb_kwh": "Wh"})
         load.update_schedule(self.START)
         states["sensor.vvb_kwh"] = "1000500"
-        load.update_schedule(self.START + timedelta(seconds=20))
+        load.update_schedule(self.START + timedelta(minutes=30))
         assert abs(load.delivered_kwh - 0.5) < 1e-9
 
     def test_maaler_som_ikke_svarer_faller_tilbake_paa_tiden(self):
@@ -1257,11 +1365,11 @@ class TestLevertEnergi:
         assert load.hours_needed == 2.0
 
     def test_status_viser_energien(self):
-        states = self._states()
+        states = self._states(**{"switch.vvb": "on"})
         load = self._load(states)
         load.update_schedule(self.START)
         states["sensor.vvb_kwh"] = "1001.0"
-        load.update_schedule(self.START + timedelta(seconds=20))
+        load.update_schedule(self.START + timedelta(hours=1))
         status = load.get_status()
         assert status["energy_needed_kwh"] == 3.0
         assert status["delivered_kwh"] == 1.0
@@ -1276,7 +1384,6 @@ class TestLevertEnergi:
         states["sensor.vvb_kwh"] = "1001.94"
         now = self.START + timedelta(hours=1)
         load._app.last_reported = lambda entity: now - timedelta(seconds=110)
-        load._last_tick = now - timedelta(seconds=20)
         load.update_schedule(now)
         assert abs(load.delivered_kwh - (1.94 + 2.0 * 110 / 3600)) < 1e-9
         assert load.hours_needed == 1.0

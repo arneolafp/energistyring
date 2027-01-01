@@ -35,6 +35,70 @@ def resolve_limit(step: str, margin: float, now: datetime) -> float:
     return max(resolve_ceiling(step, now) - margin, 0.5)
 
 
+def parse_capacity_steps(text: object) -> list[tuple[float, float]]:
+    """Fastleddets trinn fra «2:175, 5:290, 10:480», sortert etter grense.
+
+    Hvert par er øvre grense i kWh per time og prisen i kroner per måned.
+    Komma i tallene tåles, siden prislistene er norske: «2:175; 5:290,50».
+    Par som ikke lar seg lese hoppes over — innstillingen er en opplysning,
+    og en skrivefeil der skal ikke stoppe styringen.
+    """
+    if not isinstance(text, str):
+        return []
+    steps: dict[float, float] = {}
+    separator = ";" if ";" in text else ","
+    for part in text.split(separator):
+        limit, _, price = part.partition(":")
+        try:
+            upper = float(limit.strip().replace(",", "."))
+            cost = float(price.strip().replace(",", "."))
+        except ValueError:
+            continue
+        if upper > 0 and cost >= 0:
+            steps[upper] = cost
+    return sorted(steps.items())
+
+
+def capacity_position(
+    steps: list[tuple[float, float]], peak_kwh: float | None
+) -> dict | None:
+    """Hvilket trinn toppen ligger på, hva det koster, og hva neste koster.
+
+    Grensa hører til trinnet under: 5,0 kWh/h er fortsatt trinnet 2–5.
+    Over det øverste trinnet i lista er prisen ukjent, og da står den tom.
+    """
+    if not steps or peak_kwh is None:
+        return None
+    index = next(
+        (i for i, (upper, _) in enumerate(steps) if peak_kwh <= upper), None
+    )
+    if index is None:
+        return {
+            "step": len(steps) + 1,
+            "lower_kwh": steps[-1][0],
+            "upper_kwh": None,
+            "kr_month": None,
+            "headroom_kwh": None,
+            "next_upper_kwh": None,
+            "next_kr_month": None,
+            "next_extra_kr_month": None,
+        }
+    upper, cost = steps[index]
+    following = steps[index + 1] if index + 1 < len(steps) else None
+    return {
+        "step": index + 1,
+        "lower_kwh": steps[index - 1][0] if index else 0.0,
+        "upper_kwh": upper,
+        "kr_month": cost,
+        "headroom_kwh": round(upper - peak_kwh, 3),
+        "next_upper_kwh": following[0] if following else None,
+        "next_kr_month": following[1] if following else None,
+        "next_extra_kr_month": (
+            round(following[1] - cost, 2) if following else None
+        ),
+    }
+
+
 class PowerSmoother:
     """Rolling mean of instantaneous power over a time window.
 
