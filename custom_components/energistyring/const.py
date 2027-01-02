@@ -80,6 +80,11 @@ CONF_TARIFF_DAY_START = "tariff_day_start"
 CONF_TARIFF_DAY_END = "tariff_day_end"
 # Fastleddet: «øvre grense i kWh/h: kroner per måned», ett par per trinn.
 CONF_TARIFF_STEPS = "tariff_capacity_steps"
+# Fastprisavtale (Norgespris): prisen, taket i kWh per måned, og telleren
+# som sier hvor mye av taket som er brukt.
+CONF_FIXED_PRICE = "fixed_price"
+CONF_FIXED_CAP = "fixed_price_cap_kwh"
+CONF_FIXED_CONSUMPTION = "fixed_price_consumption_entity"
 
 # --- datagrunnlag ------------------------------------------------------
 # Energisensorene med timesstatistikk som effektleddgrunnlaget hentes fra.

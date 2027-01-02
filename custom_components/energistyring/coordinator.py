@@ -20,7 +20,7 @@ from homeassistant.loader import async_get_loaded_integration
 from homeassistant.helpers.start import async_at_started
 from homeassistant.util import dt as dt_util
 
-from .load_types import LOAD_SUBENTRY_TYPES
+from .load_types import LOAD_SUBENTRY_TYPES, SUBENTRY_WATER_HEATER
 from .const import (
     CONF_DEADLINE_ENTITY,
     CONF_DEMAND_CURRENT,
@@ -38,6 +38,9 @@ from .const import (
     CONF_TARIFF_DAY_START,
     CONF_TARIFF_NIGHT,
     CONF_TARIFF_STEPS,
+    CONF_FIXED_CAP,
+    CONF_FIXED_CONSUMPTION,
+    CONF_FIXED_PRICE,
     CONF_ENTITY,
     CONF_GRID_METERING_POINT,
     CONF_GRID_PROVIDER,
@@ -103,7 +106,7 @@ from .events import (
 from .load_schedule import LAYER as PLAN_LAYER
 from .load_schedule import ScheduledLoad, plan_loads
 from .load_writer import LoadWriter
-from .price_engine import GridTariff, PriceEngine
+from .price_engine import FixedPrice, GridTariff, PriceEngine
 from .peak_guard import PeakGuard
 from .resolver import SetpointResolver
 from .writer import SetpointWriter
@@ -187,7 +190,12 @@ class EnergistyringCoordinator:
         # gyldig installasjon: vakten alene gjør full nytte.
         price_entity = options.get(CONF_PRICE_ENTITY)
         self.price_engine = (
-            PriceEngine(self.adapter, price_entity, self._build_tariff(options))
+            PriceEngine(
+                self.adapter,
+                price_entity,
+                self._build_tariff(options),
+                self._build_fixed(options),
+            )
             if price_entity
             else None
         )
@@ -292,6 +300,18 @@ class EnergistyringCoordinator:
             day_end_hour=int(options.get(CONF_TARIFF_DAY_END, 22)),
         )
 
+    def _build_fixed(self, options: dict[str, Any]) -> FixedPrice | None:
+        """Fastprisavtalen, om en pris er satt. Null betyr spotpris."""
+        price = options.get(CONF_FIXED_PRICE, 0.0)
+        if not price:
+            return None
+        return FixedPrice(
+            self.adapter,
+            price=price,
+            cap_kwh=options.get(CONF_FIXED_CAP, 0.0) or 0.0,
+            consumption_entity=options.get(CONF_FIXED_CONSUMPTION),
+        )
+
     def _build_scheduled_loads(self) -> list[ScheduledLoad]:
         """Lag én planlegger per last som har fått en frist.
 
@@ -322,6 +342,7 @@ class EnergistyringCoordinator:
                 "max_price_entity": data.get(CONF_MAX_PRICE_ENTITY),
                 "power_kw": data.get(CONF_POWER_KW, 0.0),
                 "enabled_entity": data.get(CONF_SCHEDULE_ENABLED_ENTITY),
+                "thermostat": sub.subentry_type == SUBENTRY_WATER_HEATER,
             }
             demand = self._demand_config(data)
             if demand:

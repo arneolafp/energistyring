@@ -73,6 +73,56 @@ class GridTariff:
         return resolve_number(self._app, self._night_rate)
 
 
+class FixedPrice:
+    """En fastprisavtale: samme pris for hver kWh, opp til et tak i måneden.
+
+    Norgespris er slik. Under taket koster en kWh det samme klokka tre om
+    natta som klokka seks om kvelden, og spotkurven er da ikke en pris
+    kunden betaler. En plan som likevel rangerer etter den, flytter last
+    for å spare øre som ikke finnes — og lar ledig effekt stå ubrukt mens
+    den venter på et «billig» kvarter.
+
+    Over taket gjelder spotprisen igjen, og planen regner som før.
+
+    Prisen og taket tar et tall eller entiteten som holder tallet.
+    """
+
+    def __init__(
+        self,
+        app: Any,
+        price: float | str = 0.0,
+        cap_kwh: float | str = 0.0,
+        consumption_entity: str | None = None,
+    ) -> None:
+        self._app = app
+        self._price = price
+        self._cap = cap_kwh
+        self._consumption_entity = consumption_entity
+
+    @property
+    def price(self) -> float:
+        return resolve_number(self._app, self._price)
+
+    @property
+    def active(self) -> bool:
+        """Om fastprisen gjelder nå.
+
+        Uten tak gjelder den alltid. Med tak gjelder den til telleren har
+        passert det. En teller som ikke svarer er ukjent, ikke full: da
+        gjelder fastprisen, som er det vanlige gjennom det meste av måneden.
+        """
+        if self.price <= 0:
+            return False
+        cap = resolve_number(self._app, self._cap)
+        if cap <= 0 or not self._consumption_entity:
+            return True
+        try:
+            used = float(self._app.get_state(self._consumption_entity))
+        except (TypeError, ValueError):
+            return True
+        return used < cap
+
+
 def _implied_end(raw: list[dict], i: int, start: datetime) -> datetime | None:
     """Sluttidspunktet for en kilde som bare oppgir start.
 
@@ -144,11 +194,21 @@ class PriceEngine:
     """Leser prisene og svarer på spørsmål om dem."""
 
     def __init__(
-        self, app: Any, price_entity: str, tariff: GridTariff | None = None
+        self,
+        app: Any,
+        price_entity: str,
+        tariff: GridTariff | None = None,
+        fixed: FixedPrice | None = None,
     ) -> None:
         self._app = app
         self._entity = price_entity
         self._tariff = tariff
+        self._fixed = fixed
+
+    @property
+    def fixed_active(self) -> bool:
+        """Om en fastprisavtale bestemmer prisen nå, ikke spotkurven."""
+        return self._fixed is not None and self._fixed.active
 
     # -- kilden --------------------------------------------------------
 
@@ -162,6 +222,9 @@ class PriceEngine:
         og planleggeren takler hull fordi den regner på det den har.
         """
         slots: list[PriceSlot] = []
+        # Med fastpris er kurven bare en klokke: intervallene finnes, men
+        # alle koster det samme før nettleddet legges på.
+        fixed = self._fixed.price if self.fixed_active else None
         for i, entry in enumerate(raw):
             start = _as_datetime(entry.get("start"))
             if start is None:
@@ -173,6 +236,8 @@ class PriceEngine:
                 price = float(entry["value"])
             except (KeyError, ValueError, TypeError):
                 continue
+            if fixed is not None:
+                price = fixed
             if day_offset:
                 start += timedelta(days=day_offset)
                 end += timedelta(days=day_offset)
@@ -258,7 +323,7 @@ class PriceEngine:
         må måles mot det samme, ellers sammenlignes kroner med kroner som
         ikke er de samme kronene.
         """
-        spot = self.current_price
+        spot = self._fixed.price if self.fixed_active else self.current_price
         if spot == UNKNOWN_PRICE or self._tariff is None:
             return spot
         return spot + self._tariff.rate_at(moment)

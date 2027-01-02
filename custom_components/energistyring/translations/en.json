@@ -32,21 +32,27 @@
             }
           },
           "tariff": {
-            "name": "Grid tariff",
-            "description": "The energy charge, added to the price before slots are ranked.",
+            "name": "Grid tariff and power contract",
+            "description": "The energy charge, added to the price before slots are ranked, and a fixed-price contract if you have one.",
             "data": {
               "tariff_day_rate": "Grid tariff, day (per kWh)",
               "tariff_night_rate": "Grid tariff, night and weekend (per kWh)",
               "tariff_day_start": "Day rate from (hour)",
               "tariff_day_end": "Day rate until (hour)",
-              "tariff_capacity_steps": "Capacity charge per step (upper limit in kWh/h: price per month)"
+              "tariff_capacity_steps": "Capacity charge per step (upper limit in kWh/h: price per month)",
+              "fixed_price": "Fixed price (per kWh)",
+              "fixed_price_cap_kwh": "Fixed-price cap (kWh per month)",
+              "fixed_price_consumption_entity": "Consumption so far this month"
             },
             "data_description": {
               "tariff_day_rate": "Both rates zero means the plan ranks on spot price alone.",
               "tariff_night_rate": "The night rate, which also applies all of Saturday and Sunday.",
               "tariff_day_start": "6 means the day rate applies from 06:00.",
               "tariff_day_end": "22 means the day rate applies until 22:00.",
-              "tariff_capacity_steps": "One pair per step, separated by commas, for example \"2:175, 5:290, 10:480, 15:670, 20:865\". Used to show what the step costs, not for control."
+              "tariff_capacity_steps": "One pair per step, separated by commas, for example \"2:175, 5:290, 10:480, 15:670, 20:865\". Used to show what the step costs, not for control.",
+              "fixed_price": "With a fixed price every hour costs the same, and the plan uses spare capacity at once instead of waiting for cheap slots. 0 means spot price.",
+              "fixed_price_cap_kwh": "Above the cap the plan ranks on spot price again. 0 means no cap.",
+              "fixed_price_consumption_entity": "The counter that says how much of the cap is used. Without it the fixed price applies all month."
             }
           },
           "guard": {
@@ -529,21 +535,27 @@
             }
           },
           "tariff": {
-            "name": "Grid tariff",
-            "description": "The energy charge, added to the price before slots are ranked.",
+            "name": "Grid tariff and power contract",
+            "description": "The energy charge, added to the price before slots are ranked, and a fixed-price contract if you have one.",
             "data": {
               "tariff_day_rate": "Grid tariff, day (per kWh)",
               "tariff_night_rate": "Grid tariff, night and weekend (per kWh)",
               "tariff_day_start": "Day rate from (hour)",
               "tariff_day_end": "Day rate until (hour)",
-              "tariff_capacity_steps": "Capacity charge per step (upper limit in kWh/h: price per month)"
+              "tariff_capacity_steps": "Capacity charge per step (upper limit in kWh/h: price per month)",
+              "fixed_price": "Fixed price (per kWh)",
+              "fixed_price_cap_kwh": "Fixed-price cap (kWh per month)",
+              "fixed_price_consumption_entity": "Consumption so far this month"
             },
             "data_description": {
               "tariff_day_rate": "Both rates zero means the plan ranks on spot price alone.",
               "tariff_night_rate": "The night rate, which also applies all of Saturday and Sunday.",
               "tariff_day_start": "6 means the day rate applies from 06:00.",
               "tariff_day_end": "22 means the day rate applies until 22:00.",
-              "tariff_capacity_steps": "One pair per step, separated by commas, for example \"2:175, 5:290, 10:480, 15:670, 20:865\". Used to show what the step costs, not for control."
+              "tariff_capacity_steps": "One pair per step, separated by commas, for example \"2:175, 5:290, 10:480, 15:670, 20:865\". Used to show what the step costs, not for control.",
+              "fixed_price": "With a fixed price every hour costs the same, and the plan uses spare capacity at once instead of waiting for cheap slots. 0 means spot price.",
+              "fixed_price_cap_kwh": "Above the cap the plan ranks on spot price again. 0 means no cap.",
+              "fixed_price_consumption_entity": "The counter that says how much of the cap is used. Without it the fixed price applies all month."
             }
           },
           "guard": {

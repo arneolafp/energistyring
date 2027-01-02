@@ -1497,3 +1497,114 @@ class TestLevertEnergi:
         load._app.last_reported = lambda entity: now - timedelta(minutes=10)
         load.update_schedule(now)
         assert load.delivered_kwh == 0.0
+
+
+class TestLastMedTermostat:
+    """En bereder skal være varm til fristen, også etter kjøring for hånd.
+
+    2.1.2027: berederen ble fylt for hånd om ettermiddagen dagen før. Det
+    ble bokført mot morgenfristen, nattkjøringen ble strøket, og kveldens
+    forbruk ble aldri fylt på.
+    """
+
+    H = TestLevertEnergi()
+    EVENING = datetime(2026, 3, 21, 17, 0, tzinfo=TZ)
+
+    def _manual_fill(self, load, states):
+        """Slått på for hånd kl. 17, og 4 kWh går gjennom måleren."""
+        resolver = MagicMock()
+        t = self.EVENING
+        load.update_schedule(t)
+        load.submit(t, resolver)
+        states["switch.vvb"] = "on"
+        t += timedelta(seconds=20)
+        load.update_schedule(t)
+        load.submit(t, resolver)
+        assert load.manual_until is not None
+        t += timedelta(hours=2)
+        states["sensor.vvb_kwh"] = "1004.0"
+        load.update_schedule(t)
+        load.submit(t, resolver)
+        return t
+
+    def test_kjoering_for_haand_stryker_ikke_oppvarmingen_foer_fristen(self):
+        states = self.H._states()
+        load = self.H._load(states, thermostat=True)
+        self._manual_fill(load, states)
+        assert abs(load.delivered_kwh - 4.0) < 0.05
+        assert abs(load.manual_kwh - 4.0) < 0.05
+        assert abs(load.energy_needed - 4.0) < 0.05
+        assert load.schedule
+
+    def test_uten_termostat_teller_kjoering_for_haand(self):
+        states = self.H._states()
+        load = self.H._load(states)
+        self._manual_fill(load, states)
+        assert load.energy_needed < 0.05
+        assert not load.schedule
+
+    def test_planlagt_kjoering_teller_fortsatt(self):
+        """Det planen selv leverer skal trekkes fra, ellers går lasten evig."""
+        states = self.H._states()
+        load = self.H._load(states, thermostat=True)
+        t = self.H.START
+        load.update_schedule(t)
+        states["switch.vvb"] = "on"
+        load.update_schedule(t + timedelta(seconds=20))
+        states["sensor.vvb_kwh"] = "1002.0"
+        load.update_schedule(t + timedelta(hours=1))
+        assert load.manual_kwh == 0.0
+        assert abs(load.energy_needed - 2.0) < 0.05
+
+    def test_for_haand_regnskapet_overlever_omstart(self):
+        states = self.H._states()
+        load = self.H._load(states, thermostat=True)
+        t = self._manual_fill(load, states)
+        fresh = self.H._load(states, thermostat=True)
+        fresh.restore(load.as_dict(t), t + timedelta(seconds=30))
+        fresh.update_schedule(t + timedelta(seconds=30))
+        assert abs(fresh.manual_kwh - 4.0) < 0.05
+        assert abs(fresh.energy_needed - 4.0) < 0.05
+
+    def _flat(self, **extra):
+        app = MagicMock()
+        states = self.H._states()
+        app.get_state = MagicMock(
+            side_effect=lambda e, attribute=None, **kw: None
+            if attribute else states.get(e, "unknown")
+        )
+        engine = MagicMock(spec=PriceEngine)
+        known = make_slots([0.85] * 24)
+        engine.get_available_slots = MagicMock(
+            side_effect=lambda n, d, s=None: sorted(
+                [slot for slot in known if slot.end > n and slot.start < d]
+            )
+        )
+        cfg = {
+            "name": "VVB", "switch": "switch.vvb", "power_kw": 2.0,
+            "hours_needed_entity": "input_number.vvb_timer",
+            "deadline_entity": "input_number.vvb_deadline",
+        }
+        cfg.update(extra)
+        load = ScheduledLoad(app, engine, cfg)
+        load.update_schedule(self.H.START)
+        return sorted(s.start.hour for s in load.schedule)
+
+    def test_lik_pris_gir_de_siste_timene_foer_fristen(self):
+        assert self._flat(thermostat=True) == [4, 5]
+
+    def test_andre_laster_tar_de_foerste_ved_lik_pris(self):
+        """Laderen skal bruke ledig effekt nå, ikke vente."""
+        assert self._flat() == [0, 1]
+
+
+class TestFristMedDatoOgFastpris:
+    """Med fastpris er det ingenting å vente på bak horisonten."""
+
+    def test_alt_legges_i_de_kjente_timene(self):
+        load, _ = TestFristMedDato()._load("2026-03-25 00:00:00")
+        load._price_engine.fixed_active = True
+
+        load.update_schedule(TestFristMedDato.NOW)
+
+        assert len(load.schedule) == 28

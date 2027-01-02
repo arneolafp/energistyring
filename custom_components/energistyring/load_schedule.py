@@ -138,6 +138,11 @@ class ScheduledLoad:
         # Energimåleren på lasten, en teller i kWh. Med den er «levert» det
         # som faktisk gikk gjennom, ikke det bryteren antyder.
         self._energy_entity: str | None = config.get("energy_entity")
+        # En last med egen termostat, som berederen. Den skal være varm
+        # *til* fristen, så ved lik pris velges de seneste intervallene,
+        # ikke de første. Og det eieren kjører for hånd midt på dagen
+        # erstatter ikke oppvarmingen før fristen: vannet brukes opp igjen.
+        self._thermostat: bool = bool(config.get("thermostat"))
 
         self._auto_calc: AutoCalcConfig | None = None
         if "auto_calc" in config:
@@ -165,6 +170,8 @@ class ScheduledLoad:
         # like mange nye timer ved hvert tikk, og lasten går til fristen i
         # stedet for det den ble bedt om.
         self.delivered_kwh: float = 0.0
+        # Den delen av det leverte som kom mens lasten sto på for hånd.
+        self.manual_kwh: float = 0.0
         # Om det siste regnskapet kom fra måleren eller ble regnet av tiden.
         self.metered: bool = False
         self._meter_base: float | None = None
@@ -221,7 +228,7 @@ class ScheduledLoad:
         rate = self._rate
         if not self._auto_calc:
             total = self._get_float(self._hours_needed_entity, 0.0) * rate
-            return max(total - self.delivered_kwh, 0.0)
+            return max(total - self._counted_kwh, 0.0)
 
         ac = self._auto_calc
         demand = self._demand_kwh(ac)
@@ -229,8 +236,8 @@ class ScheduledLoad:
         if self._is_measured(ac):
             # Etterslepet følger målingen. Bare vedlikeholdet er en fast
             # mengde, og bare det krymper med det som er levert.
-            return max(demand, floor - self.delivered_kwh, 0.0)
-        return max(max(demand, floor) - self.delivered_kwh, 0.0)
+            return max(demand, floor - self._counted_kwh, 0.0)
+        return max(max(demand, floor) - self._counted_kwh, 0.0)
 
     @property
     def hours_needed(self) -> float:
@@ -251,6 +258,19 @@ class ScheduledLoad:
     def delivered_hours(self) -> float:
         """Det som er levert, uttrykt som timer på lastens effekt."""
         return self.delivered_kwh / self._rate
+
+    @property
+    def _counted_kwh(self) -> float:
+        """Det leverte som går til fradrag i behovet før fristen.
+
+        For en last med termostat teller ikke kjøring for hånd. Berederen
+        som ble fylt klokka fire om ettermiddagen er tappet igjen til
+        kvelden, og uten oppvarmingen før fristen er morgendusjen kald.
+        Termostaten sørger for at en tank som alt er varm ikke trekker noe.
+        """
+        if self._thermostat:
+            return max(self.delivered_kwh - self.manual_kwh, 0.0)
+        return self.delivered_kwh
 
     def _is_measured(self, ac: AutoCalcConfig) -> bool:
         """Om behovet leses av en måling som svarer."""
@@ -300,6 +320,17 @@ class ScheduledLoad:
         return self._rate * lag / 3600.0
 
     def _account(self, now: datetime, deadline: datetime | None) -> None:
+        """Bokfør, og hold rede på hva som kom under kjøring for hånd."""
+        if deadline != self._delivered_for:
+            self.manual_kwh = 0.0
+            before = 0.0
+        else:
+            before = self.delivered_kwh
+        self._book(now, deadline)
+        if self.manual_until is not None:
+            self.manual_kwh += max(self.delivered_kwh - before, 0.0)
+
+    def _book(self, now: datetime, deadline: datetime | None) -> None:
         """Bokfør energien lasten har fått siden perioden begynte.
 
         Måleren når lasten har en: da er det levert det måleren sier, verken
@@ -551,11 +582,22 @@ class ScheduledLoad:
         if not available:
             self.schedule = []
             return
+        if self._thermostat:
+            # Fortsatt billigste først, men ved lik pris det seneste. Med
+            # fastpris er hele natta lik, og en bereder som varmes klokka
+            # 22 har tapt varme og vann før noen står opp.
+            available = sorted(
+                available, key=lambda s: (s.price, -s.start.timestamp())
+            )
 
         # Ligger fristen bak de kjente prisene, tas bare en andel nå. Resten
         # venter på priser som ikke er kommet.
         horizon = max(s.end for s in available)
-        if deadline - horizon > timedelta(hours=1):
+        # Med fastpris er det ingenting å vente på: timene bak horisonten
+        # koster det samme som de foran, og ledig effekt nå er bedre brukt
+        # enn spart.
+        fixed = getattr(self._price_engine, "fixed_active", False) is True
+        if deadline - horizon > timedelta(hours=1) and not fixed:
             hours = self.quota(hours, now, horizon, deadline)
         self.quota_hours = hours
 
@@ -668,6 +710,7 @@ class ScheduledLoad:
         """
         return {
             "delivered_kwh": round(self.delivered_kwh, 3),
+            "manual_kwh": round(self.manual_kwh, 3),
             "delivered_for": (
                 self._delivered_for.isoformat() if self._delivered_for else None
             ),
@@ -689,6 +732,9 @@ class ScheduledLoad:
             period = data.get("delivered_for")
             self._delivered_for = datetime.fromisoformat(period) if period else None
             self.delivered_kwh = max(delivered, 0.0)
+            self.manual_kwh = min(
+                max(float(data.get("manual_kwh") or 0.0), 0.0), self.delivered_kwh
+            )
             base, last = data.get("meter_base"), data.get("meter_last")
             self._meter_base = float(base) if base is not None else None
             self._meter_last = float(last) if last is not None else None
@@ -703,6 +749,7 @@ class ScheduledLoad:
             )
         except (TypeError, ValueError):
             self.delivered_kwh = 0.0
+            self.manual_kwh = 0.0
             self._delivered_for = None
             self._meter_base = self._meter_last = None
             self.manual_until = None
@@ -724,7 +771,8 @@ class ScheduledLoad:
         Kjøringen varer til eieren slår av igjen, eller i `MANUAL_RUN_HOURS`.
         Vakten kan fortsatt nekte lasten for å berge timen; da står bryteren
         av, og kjøringen er over. Energien som leveres bokføres som all
-        annen, så planen for natta krymper tilsvarende.
+        annen, og planen krymper tilsvarende — unntatt for en last med
+        termostat, se `_counted_kwh`.
         """
         state = self._app.get_state(self.switch_entity)
         on = state == "on"
@@ -809,6 +857,9 @@ class ScheduledLoad:
             "delivered_hours": round(self.delivered_hours, 2),
             "energy_needed_kwh": round(self.energy_needed, 2),
             "delivered_kwh": round(self.delivered_kwh, 2),
+            # Av det leverte: det som kom under kjøring for hånd. For en
+            # last med termostat går det ikke til fradrag i behovet.
+            "manual_kwh": round(self.manual_kwh, 2),
             "metered": self.metered,
             # Satt når eieren har slått lasten på for hånd utenfor planen.
             "manual_until": (

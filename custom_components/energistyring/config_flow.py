@@ -41,6 +41,9 @@ from .const import (
     CONF_TARIFF_DAY_START,
     CONF_TARIFF_NIGHT,
     CONF_TARIFF_STEPS,
+    CONF_FIXED_CAP,
+    CONF_FIXED_CONSUMPTION,
+    CONF_FIXED_PRICE,
     CONF_ENABLED,
     CONF_GRID_ENERGY,
     CONF_GRID_METERING_POINT,
@@ -399,6 +402,16 @@ def _settings_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
             vol.Optional(
                 CONF_TARIFF_STEPS, description=_prefill(CONF_TARIFF_STEPS, d)
             ): selector.TextSelector(),
+            vol.Optional(
+                CONF_FIXED_PRICE, default=d.get(CONF_FIXED_PRICE, 0.0)
+            ): _box(0, 10, 0.001),
+            vol.Optional(
+                CONF_FIXED_CAP, default=d.get(CONF_FIXED_CAP, 0.0)
+            ): _box(0, 100000, 1),
+            vol.Optional(
+                CONF_FIXED_CONSUMPTION,
+                description=_prefill(CONF_FIXED_CONSUMPTION, d),
+            ): _entity("sensor"),
         }
     )
 

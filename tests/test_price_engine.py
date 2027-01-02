@@ -303,3 +303,71 @@ class TestNettleddet:
         assert round(loerdag[0].price, 4) == 1.314, (
             "satsen maa foelge med naar intervallet skyves inn i helga"
         )
+
+
+class TestFastpris:
+    """Med fastpris er spotkurven ikke en pris kunden betaler.
+
+    2.1.2027: laderen sto av halve natta for å spare noen øre på en
+    spotpris som Norgespris uansett dekker, mens effekten sto ledig.
+    """
+
+    TZ = timezone(timedelta(hours=1))
+
+    def _engine(self, forbruk, cap=1000, tariff=True):
+        from energistyring_price_engine import FixedPrice
+
+        app = MagicMock()
+        start = datetime(2026, 12, 28, 4, 0, tzinfo=self.TZ)
+        poster = [
+            {"start": start, "end": start + timedelta(hours=1), "value": 2.0},
+            {"start": start + timedelta(hours=8),
+             "end": start + timedelta(hours=9), "value": 3.0},
+        ]
+
+        def get_state(entity, attribute=None, **kw):
+            if attribute:
+                return poster
+            if entity == "sensor.maaned":
+                return forbruk
+            return "2.5"
+
+        app.get_state = MagicMock(side_effect=get_state)
+        grid = GridTariff(app, day_rate=0.515, night_rate=0.347) if tariff else None
+        fixed = FixedPrice(app, 0.5, cap, "sensor.maaned")
+        return PriceEngine(app, "sensor.pris", grid, fixed)
+
+    def test_under_taket_koster_alle_intervaller_fastprisen(self):
+        engine = self._engine("400")
+        assert engine.fixed_active
+        natt, dag = sorted(engine.get_today_slots(), key=lambda s: s.start)
+        assert round(natt.price, 3) == 0.847
+        assert round(dag.price, 3) == 1.015
+
+    def test_uten_nettledd_er_alt_likt_og_det_tidligste_foerst(self):
+        slots = sorted(self._engine("400", tariff=False).get_today_slots())
+        assert [s.price for s in slots] == [0.5, 0.5]
+        assert slots[0].start.hour == 4
+
+    def test_over_taket_gjelder_spotprisen(self):
+        engine = self._engine("1000.5")
+        assert not engine.fixed_active
+        natt, dag = sorted(engine.get_today_slots(), key=lambda s: s.start)
+        assert round(natt.price, 3) == 2.347
+        assert round(dag.price, 3) == 3.515
+
+    def test_teller_som_ikke_svarer_er_ikke_et_fullt_tak(self):
+        assert self._engine("unavailable").fixed_active
+
+    def test_uten_tak_gjelder_fastprisen_alltid(self):
+        assert self._engine("99999", cap=0).fixed_active
+
+    def test_prisen_naa_foelger_fastprisen(self):
+        engine = self._engine("400")
+        moment = datetime(2026, 12, 28, 12, 0, tzinfo=self.TZ)
+        assert round(engine.total_price_at(moment), 3) == 1.015
+
+    def test_pris_null_er_spotpris(self):
+        from energistyring_price_engine import FixedPrice
+
+        assert not FixedPrice(MagicMock(), 0.0).active

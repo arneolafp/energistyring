@@ -32,21 +32,27 @@
             }
           },
           "tariff": {
-            "name": "Nettleie",
-            "description": "Energileddet, som legges på prisen før intervallene rangeres.",
+            "name": "Nettleie og strømavtale",
+            "description": "Energileddet, som legges på prisen før intervallene rangeres, og en eventuell fastprisavtale.",
             "data": {
               "tariff_day_rate": "Nettleie dag (kr/kWh)",
               "tariff_night_rate": "Nettleie natt og helg (kr/kWh)",
               "tariff_day_start": "Dagsats fra (time)",
               "tariff_day_end": "Dagsats til (time)",
-              "tariff_capacity_steps": "Fastledd per trinn (øvre grense i kWh/h: kr/måned)"
+              "tariff_capacity_steps": "Fastledd per trinn (øvre grense i kWh/h: kr/måned)",
+              "fixed_price": "Fastpris (kr/kWh)",
+              "fixed_price_cap_kwh": "Tak for fastprisen (kWh per måned)",
+              "fixed_price_consumption_entity": "Forbruk hittil i måneden"
             },
             "data_description": {
               "tariff_day_rate": "Begge satser null betyr at planen regner på ren spotpris.",
               "tariff_night_rate": "Satsen om natta, som også gjelder hele lørdag og søndag.",
               "tariff_day_start": "6 betyr at dagsatsen gjelder fra klokka 06.",
               "tariff_day_end": "22 betyr at dagsatsen gjelder til klokka 22.",
-              "tariff_capacity_steps": "Ett par per trinn, skilt med komma, for eksempel «2:175, 5:290, 10:480, 15:670, 20:865». Brukes til å vise hva trinnet koster, ikke til styringen."
+              "tariff_capacity_steps": "Ett par per trinn, skilt med komma, for eksempel «2:175, 5:290, 10:480, 15:670, 20:865». Brukes til å vise hva trinnet koster, ikke til styringen.",
+              "fixed_price": "Prisen i fastprisavtalen, for eksempel Norgespris. Endres avtalen, endres tallet her. Med fastpris koster alle timer det samme, og planen bruker ledig effekt med en gang i stedet for å vente på billige kvarter. 0 betyr spotpris.",
+              "fixed_price_cap_kwh": "Norgespris gjelder opp til 1000 kWh i måneden for hytte og 5000 for bolig. Over taket regner planen på spotpris igjen. 0 betyr ikke noe tak.",
+              "fixed_price_consumption_entity": "Telleren som sier hvor mye av taket som er brukt. Uten den gjelder fastprisen hele måneden."
             }
           },
           "guard": {
@@ -529,21 +535,27 @@
             }
           },
           "tariff": {
-            "name": "Nettleie",
-            "description": "Energileddet, som legges på prisen før intervallene rangeres.",
+            "name": "Nettleie og strømavtale",
+            "description": "Energileddet, som legges på prisen før intervallene rangeres, og en eventuell fastprisavtale.",
             "data": {
               "tariff_day_rate": "Nettleie dag (kr/kWh)",
               "tariff_night_rate": "Nettleie natt og helg (kr/kWh)",
               "tariff_day_start": "Dagsats fra (time)",
               "tariff_day_end": "Dagsats til (time)",
-              "tariff_capacity_steps": "Fastledd per trinn (øvre grense i kWh/h: kr/måned)"
+              "tariff_capacity_steps": "Fastledd per trinn (øvre grense i kWh/h: kr/måned)",
+              "fixed_price": "Fastpris (kr/kWh)",
+              "fixed_price_cap_kwh": "Tak for fastprisen (kWh per måned)",
+              "fixed_price_consumption_entity": "Forbruk hittil i måneden"
             },
             "data_description": {
               "tariff_day_rate": "Begge satser null betyr at planen regner på ren spotpris.",
               "tariff_night_rate": "Satsen om natta, som også gjelder hele lørdag og søndag.",
               "tariff_day_start": "6 betyr at dagsatsen gjelder fra klokka 06.",
               "tariff_day_end": "22 betyr at dagsatsen gjelder til klokka 22.",
-              "tariff_capacity_steps": "Ett par per trinn, skilt med komma, for eksempel «2:175, 5:290, 10:480, 15:670, 20:865». Brukes til å vise hva trinnet koster, ikke til styringen."
+              "tariff_capacity_steps": "Ett par per trinn, skilt med komma, for eksempel «2:175, 5:290, 10:480, 15:670, 20:865». Brukes til å vise hva trinnet koster, ikke til styringen.",
+              "fixed_price": "Prisen i fastprisavtalen, for eksempel Norgespris. Endres avtalen, endres tallet her. Med fastpris koster alle timer det samme, og planen bruker ledig effekt med en gang i stedet for å vente på billige kvarter. 0 betyr spotpris.",
+              "fixed_price_cap_kwh": "Norgespris gjelder opp til 1000 kWh i måneden for hytte og 5000 for bolig. Over taket regner planen på spotpris igjen. 0 betyr ikke noe tak.",
+              "fixed_price_consumption_entity": "Telleren som sier hvor mye av taket som er brukt. Uten den gjelder fastprisen hele måneden."
             }
           },
           "guard": {

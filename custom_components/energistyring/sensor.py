@@ -269,6 +269,9 @@ class SchedulePlanSensor(EnergistyringEntity, SensorEntity):
             # ved siden av, så forskjellen er til å se.
             attrs["price_now"] = engine.total_price_at(now_dt)
             attrs["spot_now"] = engine.current_price
+            # Sann når en fastprisavtale bestemmer prisen, og planen derfor
+            # fyller ledig effekt i stedet for å jakte på billige kvarter.
+            attrs["fixed_price"] = engine.fixed_active
             attrs["tomorrow_available"] = engine.tomorrow_available
         # Effektbudsjettet for timen som løper, og den høyeste samlede
         # planlagte effekten i noe intervall. Budsjettet varierer med

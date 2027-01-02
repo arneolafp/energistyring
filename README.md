@@ -439,6 +439,24 @@ Leddet er en **regel**, ikke en måling, så det bor her framfor i en kurve noe
 annet regner ut — da kan det testes, og satsene skrus opp ved nyttår uten at
 noe annet røres.
 
+#### Fastpris
+
+Med en fastprisavtale som Norgespris koster en kWh det samme hele døgnet, og
+spotkurven er ikke en pris du betaler. Sett fastprisen under «Nettleie og
+strømavtale», så rangerer planen etter fastpris pluss nettledd. Da skiller
+bare dag- og nattsatsen intervallene fra hverandre, og ved lik pris går
+lasten med en gang: ledig effekt brukes nå i stedet for å stå og vente på et
+kvarter som er noen øre billigere på børsen. En frist flere døgn fram
+fordeles heller ikke utover; alt legges så tidlig som effektbudsjettet
+tillater. Vakten holder fortsatt timen under grensen.
+
+Har avtalen et tak i måneden, oppgis taket og telleren for månedens forbruk.
+Over taket regner planen på spotpris igjen. Prisen er et tall i
+innstillingene, og endres der når avtalen endres.
+
+En last med egen termostat — berederen — legges motsatt ved lik pris: i de
+siste intervallene før fristen, så vannet er varmt når det skal brukes.
+
 #### Hvem vinner
 
 Planleggeren og effektvakta rører de samme bryterne, og de vil ofte motsatt
@@ -482,8 +500,10 @@ i virkeligheten ble overstyrt av vakten, som gjorde jobben sin.
 Slår du en planlagt last på selv utenfor planen, får den stå i tre timer eller
 til du slår den av igjen. Planen er et forslag til når det er billigst, ikke
 et forbud mot varmt vann. Vakten kan fortsatt kutte lasten for å berge timen.
-Energien som leveres bokføres som all annen, så planen for natta krymper
-tilsvarende.
+Energien som leveres bokføres som all annen, så planen krymper
+tilsvarende. Unntaket er berederen: det du fyller for hånd om ettermiddagen
+er tappet igjen til kvelden, så oppvarmingen før fristen står. Er tanken
+alt varm, kutter termostaten, og kjøringen koster ingenting.
 
 #### Over en omstart
 
