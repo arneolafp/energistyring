@@ -404,7 +404,7 @@ def _settings_schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
             ): selector.TextSelector(),
             vol.Optional(
                 CONF_FIXED_PRICE, default=d.get(CONF_FIXED_PRICE, 0.0)
-            ): _box(0, 10, 0.001),
+            ): _box(0, 10, 0.0001),
             vol.Optional(
                 CONF_FIXED_CAP, default=d.get(CONF_FIXED_CAP, 0.0)
             ): _box(0, 100000, 1),
